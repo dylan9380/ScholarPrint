@@ -304,7 +304,7 @@ export default function OrderForm() {
             }}
             onBlur={() => setPromoTouched(true)}
             placeholder="Enter discount code"
-            autoCapitalize="characters"
+            autoCapitalize="none"
           />
         </div>
         <p className="text-xs text-ink/60 mt-2">
