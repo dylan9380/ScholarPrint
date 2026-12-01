@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 import { normalizeCanadianPostalCode } from "@/lib/delivery";
+import { isPromoCode } from "@/lib/checkout-pricing";
+import { sendPromoOrderConfirmationEmail } from "@/lib/promo-order-email";
 
 export const runtime = "nodejs";
 
@@ -45,7 +47,7 @@ export async function POST(request) {
 
   const { data: order, error: orderError } = await admin
     .from("orders")
-    .select("id, user_id, price_cents, shipping_cost_cents, delivery_method, delivery_postal_code, stripe_checkout_session_id")
+    .select("id, user_id, price_cents, quantity, shipping_cost_cents, delivery_method, delivery_postal_code, stripe_checkout_session_id, promo_code, promo_confirmation_email_status, promo_confirmation_email_updated_at")
     .eq("id", orderId)
     .eq("stripe_checkout_session_id", session.id)
     .maybeSingle();
@@ -98,6 +100,115 @@ export async function POST(request) {
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
+
+    if (isPromoCode(order.promo_code)) {
+      const emailStatus = order.promo_confirmation_email_status;
+      const updatedAt = order.promo_confirmation_email_updated_at
+        ? Date.parse(order.promo_confirmation_email_updated_at)
+        : NaN;
+      const retryAfter = Date.now() - 10 * 60 * 1000;
+
+      if (emailStatus === "sending" && Number.isFinite(updatedAt) && updatedAt > retryAfter) {
+        return NextResponse.json({ received: true });
+      }
+
+      if (emailStatus !== "pending" && emailStatus !== "sending" && emailStatus !== "sent") {
+        return NextResponse.json(
+          { error: "Promo confirmation email status is invalid." },
+          { status: 500 }
+        );
+      }
+
+      if (emailStatus !== "sent") {
+        let claimQuery = admin
+          .from("orders")
+          .update({
+            promo_confirmation_email_status: "sending",
+            promo_confirmation_email_updated_at: new Date().toISOString(),
+          })
+          .eq("id", order.id)
+          .eq("promo_confirmation_email_status", emailStatus);
+
+        if (emailStatus === "sending") {
+          claimQuery = Number.isFinite(updatedAt)
+            ? claimQuery.lt(
+                "promo_confirmation_email_updated_at",
+                new Date(retryAfter).toISOString()
+              )
+            : claimQuery.is("promo_confirmation_email_updated_at", null);
+        }
+
+        const { data: claimedOrder, error: claimError } = await claimQuery
+          .select("id")
+          .maybeSingle();
+
+        if (claimError) {
+          return NextResponse.json({ error: claimError.message }, { status: 500 });
+        }
+
+        if (claimedOrder) {
+          try {
+            let recipient = session.customer_details?.email || session.customer_email;
+            if (!recipient) {
+              const { data: profile, error: profileError } = await admin
+                .from("profiles")
+                .select("email")
+                .eq("id", order.user_id)
+                .maybeSingle();
+              if (profileError) throw profileError;
+              recipient = profile?.email;
+            }
+            if (!recipient) throw new Error("The promo order has no customer email address.");
+
+            await sendPromoOrderConfirmationEmail({
+              to: recipient,
+              orderId: order.id,
+              quantity: order.quantity,
+            });
+          } catch (emailError) {
+            const { error: releaseError } = await admin
+              .from("orders")
+              .update({
+                promo_confirmation_email_status: "pending",
+                promo_confirmation_email_updated_at: null,
+              })
+              .eq("id", order.id)
+              .eq("promo_confirmation_email_status", "sending");
+
+            console.error("Promo confirmation email failed.", {
+              orderId: order.id,
+              error:
+                emailError instanceof Error ? emailError.message : "Unknown email error.",
+              releaseError: releaseError?.message,
+            });
+            return NextResponse.json(
+              { error: "Promo confirmation email could not be sent." },
+              { status: 500 }
+            );
+          }
+
+          const { error: sentError } = await admin
+            .from("orders")
+            .update({
+              promo_confirmation_email_status: "sent",
+              promo_confirmation_email_updated_at: new Date().toISOString(),
+            })
+            .eq("id", order.id)
+            .eq("promo_confirmation_email_status", "sending");
+
+          if (sentError) {
+            console.error("Promo confirmation email status could not be saved.", {
+              orderId: order.id,
+              error: sentError.message,
+            });
+            return NextResponse.json(
+              { error: "Promo confirmation email status could not be saved." },
+              { status: 500 }
+            );
+          }
+        }
+      }
     }
   } else {
     const { error: updateError } = await admin

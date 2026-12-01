@@ -52,6 +52,9 @@ create table public.orders (
   payment_status text not null default 'unpaid',
   stripe_checkout_session_id text unique,
   promo_code text,
+  promo_confirmation_email_status text not null default 'pending'
+    check (promo_confirmation_email_status in ('pending', 'sending', 'sent')),
+  promo_confirmation_email_updated_at timestamptz,
   conference text,
   notes text,
   created_at timestamptz not null default now()
@@ -89,6 +92,19 @@ $$ language plpgsql;
 create trigger orders_checkout_defaults
   before insert on public.orders
   for each row execute function public.set_order_checkout_defaults();
+
+create or replace function public.reset_promo_confirmation_email_state()
+returns trigger as $$
+begin
+  new.promo_confirmation_email_status := 'pending';
+  new.promo_confirmation_email_updated_at := null;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger orders_promo_confirmation_email_defaults
+  before insert on public.orders
+  for each row execute function public.reset_promo_confirmation_email_state();
 
 alter table public.orders enable row level security;
 

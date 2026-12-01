@@ -64,6 +64,18 @@ git push -u origin main
   sender to `support@scholarprint.ca`, and verify the domain's SPF/DKIM records
   with that provider.
 
+### Configure promo order confirmation emails
+- Apply `supabase/migrations/20261201140000_promo_confirmation_email.sql` to
+  the Supabase database before deploying.
+- Add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` to
+  Vercel. For Namecheap Private Email, use `mail.privateemail.com` on port
+  `465` (or `587`); use the complete mailbox address as the username and sender.
+  For cPanel email, use the outgoing server settings shown in **Connect Devices**.
+- These SMTP variables are separate from Supabase Auth's SMTP settings. They
+  send a confirmation after a paid `UWPsych389` order, stating that printing is
+  full colour and pickup is at PAS Lounge, 3rd Floor, University of Waterloo
+  campus, from 4:00 p.m. to 8:00 p.m.
+
 ### 6. Make yourself an admin
 Sign up on the live site once with your own email, then in the Supabase
 **SQL Editor**, run:
