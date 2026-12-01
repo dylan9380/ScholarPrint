@@ -6,6 +6,7 @@ import { getStripe } from "@/lib/stripe";
 import { formatDeliveryAddress } from "@/lib/delivery-address";
 import { formatCAD } from "@/lib/format-currency";
 import { normalizeCanadianPostalCode } from "@/lib/delivery";
+import { isPromoCode } from "@/lib/checkout-pricing";
 
 export const metadata = {
   title: "Order Confirmation",
@@ -30,7 +31,7 @@ export default async function OrderSuccessPage({ searchParams }) {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, user_id, title, price_cents, shipping_cost_cents, delivery_method, payment_status, conference, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country")
+    .select("id, user_id, title, price_cents, shipping_cost_cents, delivery_method, payment_status, promo_code, conference, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country")
     .eq("stripe_checkout_session_id", sessionId)
     .maybeSingle();
 
@@ -123,6 +124,8 @@ export default async function OrderSuccessPage({ searchParams }) {
     }
   }
 
+  const isPromoOrder = isPromoCode(order.promo_code);
+
   return (
     <div className="max-w-xl mx-auto px-6 py-20">
       <p className="font-mono text-xs uppercase tracking-widest text-cyan mb-3">Payment complete</p>
@@ -136,12 +139,22 @@ export default async function OrderSuccessPage({ searchParams }) {
           Total: {formatCAD(order.price_cents + order.shipping_cost_cents)}
         </p>
       </div>
-      {order.conference && (
+      {isPromoOrder ? (
+        <div className="mb-4 space-y-1 border border-ink/10 bg-paper/60 p-4 text-sm text-ink/70">
+          <p><span className="font-semibold text-ink">Printing:</span> Full colour</p>
+          <p>
+            <span className="font-semibold text-ink">Pickup location:</span>{" "}
+            Your poster will be delivered to PAS Lounge, 3rd Floor, University of Waterloo campus.
+          </p>
+          <p>
+            <span className="font-semibold text-ink">Pickup time:</span> 4:00 p.m. to 8:00 p.m.
+          </p>
+        </div>
+      ) : order.conference ? (
         <p className="text-sm text-ink/60 mb-4">
           Conference: <span className="font-semibold text-ink">{order.conference}</span>
         </p>
-      )}
-      {!order.conference && (
+      ) : (
         <p className="text-sm text-ink/60 mb-4">
           Deliver to: <span className="font-semibold text-ink">{formatDeliveryAddress(order)}</span>
         </p>

@@ -55,10 +55,21 @@ export async function POST(request) {
   if (orderError) {
     return NextResponse.json({ error: orderError.message }, { status: 500 });
   }
-  if (!order) return NextResponse.json({ received: true });
+  if (!order) {
+    console.warn("Stripe webhook order was not found.", { eventId: event.id, orderId });
+    return NextResponse.json({ received: true });
+  }
   if (session.metadata?.user_id !== order.user_id) {
     return NextResponse.json({ error: "Checkout user does not match the order." }, { status: 400 });
   }
+
+  const promoOrder = isPromoCode(order.promo_code);
+  console.info("Stripe webhook matched an order.", {
+    eventId: event.id,
+    orderId: order.id,
+    promoOrder,
+    emailStatus: order.promo_confirmation_email_status,
+  });
 
   if (event.type === "checkout.session.completed") {
     if (session.payment_status !== "paid") return NextResponse.json({ received: true });
@@ -102,7 +113,7 @@ export async function POST(request) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });
     }
 
-    if (isPromoCode(order.promo_code)) {
+    if (promoOrder) {
       const emailStatus = order.promo_confirmation_email_status;
       const updatedAt = order.promo_confirmation_email_updated_at
         ? Date.parse(order.promo_confirmation_email_updated_at)
@@ -110,6 +121,10 @@ export async function POST(request) {
       const retryAfter = Date.now() - 10 * 60 * 1000;
 
       if (emailStatus === "sending" && Number.isFinite(updatedAt) && updatedAt > retryAfter) {
+        console.info("Promo confirmation email is already being processed.", {
+          eventId: event.id,
+          orderId: order.id,
+        });
         return NextResponse.json({ received: true });
       }
 
@@ -144,6 +159,11 @@ export async function POST(request) {
           .maybeSingle();
 
         if (claimError) {
+          console.error("Promo confirmation email claim failed.", {
+            eventId: event.id,
+            orderId: order.id,
+            error: claimError.message,
+          });
           return NextResponse.json({ error: claimError.message }, { status: 500 });
         }
 
@@ -207,7 +227,22 @@ export async function POST(request) {
               { status: 500 }
             );
           }
+          console.info("Promo confirmation email accepted by SMTP.", {
+            eventId: event.id,
+            orderId: order.id,
+          });
+        } else {
+          console.info("Promo confirmation email claim was not acquired.", {
+            eventId: event.id,
+            orderId: order.id,
+            emailStatus,
+          });
         }
+      } else {
+        console.info("Promo confirmation email was already sent.", {
+          eventId: event.id,
+          orderId: order.id,
+        });
       }
     }
   } else {

@@ -25,8 +25,10 @@ entire contents of `supabase/schema.sql`, and run it. This creates:
 - security rules so customers can only ever see their own orders/files
 
 ### 2. Add your environment variables
-Copy `.env.local.example` to `.env.local` and fill in your Supabase project's
-URL and anon key (found in **Settings > API** in the Supabase dashboard).
+Copy `.env.example` to `.env.local` and fill in your Supabase project's URL
+and anon key (found in **Settings > API** in the Supabase dashboard). Keep
+real credentials in `.env.local` or your deployment's environment settings,
+not in `.env.example`.
 
 ### 3. Install and run locally
 ```bash
