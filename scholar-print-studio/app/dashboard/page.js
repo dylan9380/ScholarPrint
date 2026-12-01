@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatDeliveryAddress } from "@/lib/delivery-address";
 import { formatCAD } from "@/lib/format-currency";
+import { isPromoCode } from "@/lib/checkout-pricing";
 import CancellationRequestButton from "../cancellation-request-button";
 
 const STATUS_LABEL = {
@@ -50,7 +51,7 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     supabase
     .from("orders")
-    .select("id, customer_name, title, width_in, height_in, material, quantity, rush, price_cents, payment_status, status, conference, delivery_method, shipping_cost_cents, tracking_number, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country, created_at")
+    .select("id, customer_name, title, width_in, height_in, material, quantity, rush, price_cents, payment_status, status, promo_code, conference, delivery_method, shipping_cost_cents, tracking_number, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country, notes, created_at, order_files(id, filename, storage_path, uploaded_at)")
     .eq("user_id", user.id)
     .eq("payment_status", "paid")
     .order("created_at", { ascending: false }),
@@ -60,6 +61,24 @@ export default async function DashboardPage() {
       .select("order_id, status")
       .eq("user_id", user.id),
   ]);
+  const ordersWithFiles = await Promise.all(
+    (orders ?? []).map(async (order) => ({
+      ...order,
+      uploadedFiles: await Promise.all(
+        (order.order_files ?? []).map(async (file) => {
+          const { data, error: fileLinkError } = await supabase.storage
+            .from("poster-files")
+            .createSignedUrl(file.storage_path, 60 * 60);
+          return {
+            id: file.id,
+            filename: file.filename,
+            signedUrl: data?.signedUrl ?? null,
+            error: fileLinkError?.message ?? null,
+          };
+        })
+      ),
+    }))
+  );
   const isAdmin = profile?.is_admin === true;
 
   let adminRequests = [];
@@ -194,101 +213,147 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {orders && orders.length > 0 && (
-        <div className="overflow-x-auto border border-ink/15 bg-white">
-          <table className="w-full min-w-[1100px] text-sm">
-            <thead className="bg-ink text-paper">
-              <tr>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Customer
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Poster
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Size
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Material
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Delivery destination
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Delivery method
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Status
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Total
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Placed
-                </th>
-                <th className="text-left font-mono text-[11px] uppercase tracking-wider px-4 py-3">
-                  Cancellation
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order.id} className="border-t border-ink/10">
-                  <td className="px-4 py-3">{order.customer_name || "—"}</td>
-                  <td className="px-4 py-3">
-                    {order.title}
-                    {order.rush && (
-                      <span className="ml-2 text-[11px] font-mono text-proofred">RUSH</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {order.width_in} × {order.height_in} in · ×{order.quantity}
-                  </td>
-                  <td className="px-4 py-3 capitalize">{order.material}</td>
-                  <td className="px-4 py-3 whitespace-normal">
-                    {order.conference || formatDeliveryAddress(order) || "—"}
-                  </td>
-                  <td className="px-4 py-3">
+      {ordersWithFiles.length > 0 && (
+        <div className="space-y-4">
+          {ordersWithFiles.map((order) => {
+            const isPromoOrder = isPromoCode(order.promo_code);
+            const destination = isPromoOrder
+              ? "PAS Lounge, 3rd Floor, University of Waterloo campus"
+              : order.conference || formatDeliveryAddress(order) || "—";
+
+            return (
+              <article key={order.id} className="border border-ink/15 bg-white p-4 sm:p-6">
+                <header className="flex flex-col gap-3 border-b border-ink/10 pb-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-ink/50">
+                      Order <span className="break-all">{order.id}</span>
+                    </p>
+                    <h2 className="mt-1 break-words font-display text-xl font-semibold">
+                      {order.title || "Poster order"}
+                      {order.rush && (
+                        <span className="ml-2 align-middle font-mono text-[11px] text-proofred">
+                          RUSH
+                        </span>
+                      )}
+                    </h2>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     <span className="inline-flex border border-ink/15 bg-paper/60 px-2 py-1 text-xs font-medium">
-                      {order.conference
-                        ? "Conference Delivery"
-                        : order.delivery_method === "shipped"
-                          ? "Shipped"
-                          : "Local Delivery"}
+                      {order.status === "ready" && order.conference
+                        ? "Ready for conference delivery"
+                        : STATUS_LABEL[order.status] ?? order.status}
                     </span>
+                    <span className="inline-flex border border-ink/15 px-2 py-1 text-xs text-ink/70">
+                      {order.payment_status === "paid" ? "Paid" : order.payment_status}
+                    </span>
+                  </div>
+                </header>
+
+                <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <OrderDetail label="Customer">{order.customer_name || "—"}</OrderDetail>
+                  <OrderDetail label="Size and quantity">
+                    {order.width_in} × {order.height_in} in · {order.quantity}{" "}
+                    {order.quantity === 1 ? "copy" : "copies"}
+                  </OrderDetail>
+                  <OrderDetail label="Material">
+                    <span className="capitalize">{order.material || "—"}</span>
+                  </OrderDetail>
+                  {isPromoOrder && (
+                    <OrderDetail label="Print finish">Full colour</OrderDetail>
+                  )}
+                  <OrderDetail label="Delivery destination">{destination}</OrderDetail>
+                  <OrderDetail label="Delivery method">
+                    {isPromoOrder
+                      ? "Conference pickup"
+                      : order.delivery_method === "shipped"
+                        ? "Shipped"
+                        : order.conference
+                          ? "Conference delivery"
+                          : "Local delivery"}
                     {order.tracking_number && (
-                      <p className="mt-1 text-xs text-ink/60">
+                      <span className="mt-1 block text-ink/60">
                         Tracking: {order.tracking_number}
-                      </p>
+                      </span>
                     )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {order.status === "ready" && order.conference
-                      ? "Ready for conference delivery"
-                      : STATUS_LABEL[order.status] ?? order.status}
-                  </td>
-                  <td className="px-4 py-3">
-                    {order.price_cents != null
-                      ? formatCAD(order.price_cents + (order.shipping_cost_cents ?? 0))
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-ink/60">
+                    {isPromoOrder && (
+                      <span className="mt-1 block text-ink/60">
+                        Pickup time: 4:00 p.m. to 8:00 p.m.
+                      </span>
+                    )}
+                  </OrderDetail>
+                  <OrderDetail label="Promotion">{order.promo_code || "—"}</OrderDetail>
+                  <OrderDetail label="Shipping">
+                    {formatCAD(order.shipping_cost_cents ?? 0)}
+                  </OrderDetail>
+                  <OrderDetail label="Total">
+                    <span className="font-semibold text-ink">
+                      {order.price_cents != null
+                        ? formatCAD(order.price_cents + (order.shipping_cost_cents ?? 0))
+                        : "—"}
+                    </span>
+                  </OrderDetail>
+                  <OrderDetail label="Placed">
                     {new Date(order.created_at).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    {!["cancelled", "completed"].includes(order.status) && (
-                      <CancellationRequestButton
-                        orderId={order.id}
-                        pending={pendingOrderIds.has(order.id)}
-                      />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </OrderDetail>
+                  {order.notes?.trim() && (
+                    <OrderDetail label="Order notes">
+                      <span className="whitespace-pre-wrap">{order.notes}</span>
+                    </OrderDetail>
+                  )}
+                </dl>
+
+                <section className="mt-5 border-t border-ink/10 pt-4">
+                  <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+                    Uploaded files
+                  </h3>
+                  {order.uploadedFiles.length === 0 ? (
+                    <p className="mt-2 text-sm text-ink/60">No uploaded file is attached to this order.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {order.uploadedFiles.map((file) => (
+                        <li key={file.id} className="text-sm">
+                          {file.signedUrl ? (
+                            <a
+                              href={file.signedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="break-all text-cyan underline underline-offset-2"
+                            >
+                              View or download original: {file.filename}
+                            </a>
+                          ) : (
+                            <p className="break-words text-proofred" role="alert">
+                              Could not create a secure link for {file.filename}: {file.error}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                {!["cancelled", "completed"].includes(order.status) && (
+                  <div className="mt-5 border-t border-ink/10 pt-4">
+                    <CancellationRequestButton
+                      orderId={order.id}
+                      pending={pendingOrderIds.has(order.id)}
+                    />
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
+    </div>
+  );
+}
+
+function OrderDetail({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="font-mono text-[10px] uppercase tracking-wider text-ink/50">{label}</dt>
+      <dd className="mt-1 break-words text-sm text-ink/80">{children}</dd>
     </div>
   );
 }
