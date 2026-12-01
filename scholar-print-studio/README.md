@@ -71,7 +71,8 @@ git push -u origin main
   the Supabase database before deploying.
 - Add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` to
   Vercel. For Namecheap Private Email, use `mail.privateemail.com` on port
-  `465` (or `587`); use the complete mailbox address as the username and sender.
+  `465` (or `587`); use the complete mailbox address for both username and
+  sender, with `SMTP_FROM` set to the bare address (no display name).
   For cPanel email, use the outgoing server settings shown in **Connect Devices**.
 - These SMTP variables are separate from Supabase Auth's SMTP settings. They
   send a confirmation after a paid `UWPsych389` order, stating that printing is
