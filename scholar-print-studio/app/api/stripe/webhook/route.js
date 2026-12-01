@@ -49,15 +49,24 @@ export async function POST(request) {
     .from("orders")
     .select("id, user_id, price_cents, quantity, shipping_cost_cents, delivery_method, delivery_postal_code, stripe_checkout_session_id, promo_code, promo_confirmation_email_status, promo_confirmation_email_updated_at")
     .eq("id", orderId)
-    .eq("stripe_checkout_session_id", session.id)
     .maybeSingle();
 
   if (orderError) {
     return NextResponse.json({ error: orderError.message }, { status: 500 });
   }
   if (!order) {
-    console.warn("Stripe webhook order was not found.", { eventId: event.id, orderId });
-    return NextResponse.json({ received: true });
+    console.error("Stripe webhook order was not found.", { eventId: event.id, orderId });
+    return NextResponse.json({ error: "Stripe webhook order was not found." }, { status: 500 });
+  }
+  if (order.stripe_checkout_session_id !== session.id) {
+    console.error("Stripe webhook session does not match the saved order.", {
+      eventId: event.id,
+      orderId,
+    });
+    return NextResponse.json(
+      { error: "Stripe webhook session does not match the saved order." },
+      { status: 500 }
+    );
   }
   if (session.metadata?.user_id !== order.user_id) {
     return NextResponse.json({ error: "Checkout user does not match the order." }, { status: 400 });
