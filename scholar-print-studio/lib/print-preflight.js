@@ -111,18 +111,20 @@ function vectorLength(matrix, x, y) {
   );
 }
 
-function getPdfImageDimensions(page, imageId) {
+function getPdfImageDimensions(page, imageId, fallbackDimensions = []) {
   const objects = imageId.startsWith("g_") ? page.commonObjs : page.objs;
-  if (!objects.has(imageId)) {
-    throw new Error("An embedded PDF image could not be decoded for resolution checking.");
+  let image;
+  if (objects.has(imageId)) {
+    image = objects.get(imageId);
   }
 
-  const image = objects.get(imageId);
-  if (!image?.width || !image?.height) {
+  const width = image?.width || fallbackDimensions[0];
+  const height = image?.height || fallbackDimensions[1];
+  if (!width || !height) {
     throw new Error("An embedded PDF image is missing its pixel dimensions.");
   }
 
-  return { width: image.width, height: image.height };
+  return { width, height };
 }
 
 export async function analyzePdfPage(page, pdfjs, viewport) {
@@ -167,8 +169,13 @@ export async function analyzePdfPage(page, pdfjs, viewport) {
     const isRepeatedImage = operation === pdfjs.OPS.paintImageXObjectRepeat;
     if (!isImage && !isInlineImage && !isRepeatedImage) continue;
 
-    const image =
-      isInlineImage ? args[0] : getPdfImageDimensions(page, args[0]);
+    const image = isInlineImage
+      ? args[0]
+      : getPdfImageDimensions(
+          page,
+          args[0],
+          isImage ? [args[1], args[2]] : []
+        );
     const pixelWidth = image?.width;
     const pixelHeight = image?.height;
     if (!pixelWidth || !pixelHeight) {
