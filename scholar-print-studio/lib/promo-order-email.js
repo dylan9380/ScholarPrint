@@ -1,26 +1,7 @@
-import nodemailer from "nodemailer";
+import { createSmtpTransporter } from "@/lib/smtp-transporter";
 
 export async function sendPromoOrderConfirmationEmail({ to, orderId, quantity }) {
-  const host = process.env.SMTP_HOST?.trim();
-  const port = Number(process.env.SMTP_PORT);
-  const user = process.env.SMTP_USER?.trim();
-  const password = process.env.SMTP_PASSWORD;
-  const from = process.env.SMTP_FROM?.trim();
-
-  if (!host || ![465, 587].includes(port) || !user || !password || !from) {
-    throw new Error("Promo confirmation email SMTP settings are incomplete.");
-  }
-
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    requireTLS: port === 587,
-    auth: { user, pass: password },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
+  const { from, transporter } = createSmtpTransporter();
 
   const subject = "Your UWPsych389 poster order is confirmed";
   const text = [

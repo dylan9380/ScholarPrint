@@ -4,21 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDeliveryAddress } from "@/lib/delivery-address";
 import { formatCAD } from "@/lib/format-currency";
 import { isPromoCode } from "@/lib/checkout-pricing";
+import { getOrderStatusLabel } from "@/lib/order-status";
 import CancellationRequestButton from "../cancellation-request-button";
-
-const STATUS_LABEL = {
-  awaiting_payment: "Awaiting payment",
-  payment_failed: "Payment failed",
-  payment_expired: "Payment expired",
-  address_review: "Delivery address review",
-  submitted: "Submitted",
-  received: "Received",
-  printing: "Printing",
-  ready: "Ready for pickup",
-  shipped: "On its way",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
 
 export const metadata = {
   title: "My Orders",
@@ -51,7 +38,7 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     supabase
     .from("orders")
-    .select("id, customer_name, title, width_in, height_in, material, quantity, rush, price_cents, payment_status, status, promo_code, conference, delivery_method, shipping_cost_cents, tracking_number, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country, notes, created_at, order_files(id, filename, storage_path, uploaded_at)")
+    .select("id, customer_name, title, width_in, height_in, material, quantity, rush, price_cents, payment_status, status, promo_code, conference, delivery_method, shipping_cost_cents, tracking_number, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country, notes, created_at, order_files(id, filename, storage_path, uploaded_at), order_status_updates(id, status, created_at)")
     .eq("user_id", user.id)
     .eq("payment_status", "paid")
     .order("created_at", { ascending: false }),
@@ -148,6 +135,9 @@ export default async function DashboardPage() {
               <p className="font-mono text-[10px] uppercase tracking-wider text-cyan">Staff inbox</p>
               <h2 className="mt-1 font-display text-2xl font-semibold">Cancellation requests</h2>
             </div>
+            <Link href="/admin/orders" className="btn-primary">
+              Update order progress
+            </Link>
           </div>
           {adminRequestError ? (
             <p className="text-sm text-proofred" role="alert">{adminRequestError.message}</p>
@@ -222,6 +212,11 @@ export default async function DashboardPage() {
             const destination = isPromoOrder
               ? "PAS Lounge, 3rd Floor, University of Waterloo campus"
               : order.conference || formatDeliveryAddress(order) || "—";
+            const statusUpdates = [...(order.order_status_updates ?? [])].sort(
+              (first, second) =>
+                new Date(first.created_at).getTime() -
+                new Date(second.created_at).getTime()
+            );
 
             return (
               <article key={order.id} className="border border-ink/15 bg-white p-4 sm:p-6">
@@ -241,9 +236,7 @@ export default async function DashboardPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <span className="inline-flex border border-ink/15 bg-paper/60 px-2 py-1 text-xs font-medium">
-                      {order.status === "ready" && order.conference
-                        ? "Ready for conference delivery"
-                        : STATUS_LABEL[order.status] ?? order.status}
+                      {getOrderStatusLabel(order.status, order)}
                     </span>
                     <span className="inline-flex border border-ink/15 px-2 py-1 text-xs text-ink/70">
                       {order.payment_status === "paid" ? "Paid" : order.payment_status}
@@ -303,6 +296,38 @@ export default async function DashboardPage() {
                     </OrderDetail>
                   )}
                 </dl>
+
+                <section className="mt-5 border-t border-ink/10 pt-4">
+                  <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+                    Progress updates
+                  </h3>
+                  {statusUpdates.length === 0 ? (
+                    <p className="mt-2 text-sm text-ink/60">No progress updates yet.</p>
+                  ) : (
+                    <ol className="mt-2 space-y-2">
+                      {statusUpdates.map((update) => (
+                        <li
+                          key={update.id}
+                          className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm"
+                        >
+                          <span className="font-medium text-ink/80">
+                            {getOrderStatusLabel(update.status, order)}
+                          </span>
+                          <time
+                            dateTime={update.created_at}
+                            className="text-ink/50"
+                          >
+                            {new Date(update.created_at).toLocaleString("en-CA", {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                              timeZone: "America/Toronto",
+                            })}
+                          </time>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
 
                 <section className="mt-5 border-t border-ink/10 pt-4">
                   <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/55">

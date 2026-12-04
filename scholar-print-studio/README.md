@@ -66,7 +66,7 @@ git push -u origin main
   sender to `support@scholarprint.ca`, and verify the domain's SPF/DKIM records
   with that provider.
 
-### Configure promo order confirmation emails
+### Configure order emails
 - Apply `supabase/migrations/20261201140000_promo_confirmation_email.sql` to
   the Supabase database before deploying.
 - Add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` to
@@ -75,9 +75,17 @@ git push -u origin main
   sender, with `SMTP_FROM` set to the bare address (no display name).
   For cPanel email, use the outgoing server settings shown in **Connect Devices**.
 - These SMTP variables are separate from Supabase Auth's SMTP settings. They
-  send a confirmation after a paid `UWPsych389` order, stating that printing is
-  full colour and pickup is at PAS Lounge, 3rd Floor, University of Waterloo
-  campus, on Sunday, December 6th, 2026, from 4:00 p.m. to 8:00 p.m.
+  send a confirmation after a paid `UWPsych389` order and order progress
+  notifications to customers.
+
+### Manage order progress
+- Apply `supabase/migrations/20261203000000_order_status_tracking.sql` to an
+  existing Supabase database before deploying. Fresh databases created from
+  `supabase/schema.sql` already include this tracking table and trigger.
+- Sign in with an admin account and open `/admin/orders` to update paid orders.
+  Customers see a timestamped progress history in **My Orders** and receive
+  an email after each status change. If an email fails, the admin page shows
+  the error and offers a retry button.
 
 ### 6. Make yourself an admin
 Sign up on the live site once with your own email, then in the Supabase
@@ -85,13 +93,9 @@ Sign up on the live site once with your own email, then in the Supabase
 ```sql
 update public.profiles set is_admin = true where email = 'you@example.com';
 ```
-This doesn't unlock anything in the UI yet (there's no admin screen built
-yet — that's a natural next step) but it's what the database security rules
-already check for.
+This enables the admin-only order management page at `/admin/orders`.
 
 ## Not built yet (good next steps)
-- An admin view to see all orders and change their status
-- Email notifications when an order's status changes
 - Stripe checkout on the order form
 - Pricing calculation (currently orders are saved without a price — you'd
   fill `price_cents` in manually or wire up the same pricing logic from the
