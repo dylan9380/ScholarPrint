@@ -147,7 +147,8 @@ export default async function OrderSuccessPage({ searchParams }) {
             Your poster will be delivered to PAS Lounge, 3rd Floor, University of Waterloo campus.
           </p>
           <p>
-            <span className="font-semibold text-ink">Pickup time:</span> 4:00 p.m. to 8:00 p.m.
+            <span className="font-semibold text-ink">Pickup time:</span>{" "}
+            Sunday, December 6th, 2026, 4:00 p.m. to 8:00 p.m.
           </p>
         </div>
       ) : order.conference ? (

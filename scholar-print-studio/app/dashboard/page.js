@@ -68,7 +68,9 @@ export default async function DashboardPage() {
         (order.order_files ?? []).map(async (file) => {
           const { data, error: fileLinkError } = await supabase.storage
             .from("poster-files")
-            .createSignedUrl(file.storage_path, 60 * 60);
+            .createSignedUrl(file.storage_path, 60 * 60, {
+              download: file.filename,
+            });
           return {
             id: file.id,
             filename: file.filename,
@@ -277,7 +279,7 @@ export default async function DashboardPage() {
                     )}
                     {isPromoOrder && (
                       <span className="mt-1 block text-ink/60">
-                        Pickup time: 4:00 p.m. to 8:00 p.m.
+                        Pickup time: Sunday, December 6th, 2026, 4:00 p.m. to 8:00 p.m.
                       </span>
                     )}
                   </OrderDetail>
@@ -315,11 +317,9 @@ export default async function DashboardPage() {
                           {file.signedUrl ? (
                             <a
                               href={file.signedUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
                               className="break-all text-cyan underline underline-offset-2"
                             >
-                              View or download original: {file.filename}
+                              Download uploaded file: {file.filename}
                             </a>
                           ) : (
                             <p className="break-words text-proofred" role="alert">

@@ -77,7 +77,7 @@ git push -u origin main
 - These SMTP variables are separate from Supabase Auth's SMTP settings. They
   send a confirmation after a paid `UWPsych389` order, stating that printing is
   full colour and pickup is at PAS Lounge, 3rd Floor, University of Waterloo
-  campus, from 4:00 p.m. to 8:00 p.m.
+  campus, on Sunday, December 6th, 2026, from 4:00 p.m. to 8:00 p.m.
 
 ### 6. Make yourself an admin
 Sign up on the live site once with your own email, then in the Supabase
