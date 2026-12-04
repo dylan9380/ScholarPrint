@@ -55,6 +55,9 @@ create table public.orders (
   promo_confirmation_email_status text not null default 'pending'
     check (promo_confirmation_email_status in ('pending', 'sending', 'sent')),
   promo_confirmation_email_updated_at timestamptz,
+  preflight_warning_count integer not null default 0
+    check (preflight_warning_count between 0 and 1000),
+  preflight_acknowledged boolean not null default false,
   conference text,
   notes text,
   created_at timestamptz not null default now()
@@ -289,6 +292,11 @@ begin
     or p_order->>'id' is null
     or p_order->>'user_id' is null
     or p_order->>'stripe_checkout_session_id' is null
+    or coalesce((p_order->>'preflight_warning_count')::integer, 0) not between 0 and 1000
+    or (
+      coalesce((p_order->>'preflight_warning_count')::integer, 0) > 0
+      and coalesce((p_order->>'preflight_acknowledged')::boolean, false) is not true
+    )
     or p_file_path is null
     or p_file_name is null
     or p_file_path <> (
@@ -338,7 +346,9 @@ begin
       delivery_postal_code,
       delivery_country,
       price_cents,
-      notes
+      notes,
+      preflight_warning_count,
+      preflight_acknowledged
     )
     values (
       (p_order->>'id')::uuid,
@@ -363,7 +373,9 @@ begin
       p_order->>'delivery_postal_code',
       p_order->>'delivery_country',
       (p_order->>'price_cents')::integer,
-      p_order->>'notes'
+      p_order->>'notes',
+      coalesce((p_order->>'preflight_warning_count')::integer, 0),
+      coalesce((p_order->>'preflight_acknowledged')::boolean, false)
     )
     returning * into saved_order;
 

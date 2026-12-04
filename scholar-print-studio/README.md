@@ -84,6 +84,9 @@ git push -u origin main
 - Apply `supabase/migrations/20261203223000_create_paid_orders_after_payment.sql`
   after the status-tracking migration. Existing databases need both migrations;
   fresh databases created from `supabase/schema.sql` already include them.
+- Apply `supabase/migrations/20261204110000_add_print_resolution_preflight.sql`
+  after the paid-order migration to store each order's low-resolution warning
+  count and customer acknowledgment.
 - Sign in with an admin account and open `/admin/orders` to update paid orders.
   Customers see a timestamped progress history in **My Orders** and receive
   an email after each status change. If an email fails, the admin page shows
@@ -96,6 +99,13 @@ git push -u origin main
   when Stripe expires the session.
 - Ensure the Stripe webhook is configured for `checkout.session.completed` and
   `checkout.session.expired`, with `STRIPE_WEBHOOK_SECRET` set in the app.
+
+### Print-resolution preflight
+- The order form checks embedded raster images in the first PDF page or PPTX
+  slide, overlays images below 150 effective DPI, and requires acknowledgment
+  before payment when warnings are present. Vector artwork is not flagged.
+- A warning count and acknowledgment are saved on paid orders. The proof
+  viewer includes a 1:1 print-scale zoom control for inspecting image sharpness.
 
 ### 6. Make yourself an admin
 Sign up on the live site once with your own email, then in the Supabase

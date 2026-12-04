@@ -33,6 +33,12 @@ export default function OrderForm() {
     country: "Canada",
   });
   const [file, setFile] = useState(null);
+  const [preflight, setPreflight] = useState({
+    status: "idle",
+    warnings: [],
+    error: "",
+  });
+  const [preflightAcknowledged, setPreflightAcknowledged] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [promoTouched, setPromoTouched] = useState(false);
   const [status, setStatus] = useState("idle");
@@ -52,6 +58,8 @@ export default function OrderForm() {
     (promoApplied ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS) * priceQuantity;
   const shippingCents = promoApplied ? 0 : deliveryDetails?.shippingCents ?? 0;
   const totalCents = itemTotalCents + shippingCents;
+  const preflightWarningCount = preflight.warnings.length;
+  const isPreflightPending = Boolean(file) && preflight.status !== "ready";
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +135,21 @@ export default function OrderForm() {
       return;
     }
 
+    if (preflight.status !== "ready") {
+      setError(
+        preflight.error
+          ? "Resolution checking failed. Choose another PDF or PPTX before continuing."
+          : "Wait for the resolution check to finish before continuing."
+      );
+      return;
+    }
+
+    if (preflightWarningCount > 0 && !preflightAcknowledged) {
+      setError("Review and acknowledge the low-resolution warnings before continuing.");
+      document.getElementById("preflight-acknowledgment")?.focus();
+      return;
+    }
+
     if (!promoApplied && !isCanadianAddress) {
       setError("Delivery is currently available to Canadian addresses only.");
       document.getElementById("delivery-address-country").focus();
@@ -147,6 +170,11 @@ export default function OrderForm() {
     formData.set("quantity", String(quantity));
     formData.set("notes", notes);
     formData.set("promoCode", promoCode.trim());
+    formData.set("preflightWarningCount", String(preflightWarningCount));
+    formData.set(
+      "preflightAcknowledged",
+      String(preflightWarningCount > 0 && preflightAcknowledged)
+    );
     if (!promoApplied) {
       formData.set("deliveryAddressLine1", deliveryAddress.line1.trim());
       formData.set("deliveryAddressLine2", deliveryAddress.line2.trim());
@@ -483,7 +511,14 @@ export default function OrderForm() {
           className="field-input"
           required
           onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
+            const nextFile = e.target.files?.[0] ?? null;
+            setFile(nextFile);
+            setPreflight({
+              status: nextFile ? "loading" : "idle",
+              warnings: [],
+              error: "",
+            });
+            setPreflightAcknowledged(false);
             setError("");
           }}
         />
@@ -491,7 +526,13 @@ export default function OrderForm() {
           <div className="mt-4 border border-ink/15 rounded-sm overflow-hidden">
             <div className="bg-paper/70 px-4 py-2 text-sm font-medium">{file.name}</div>
             <div className="p-3 sm:p-4">
-              <PrintProofPreview file={file} />
+              <PrintProofPreview
+                file={file}
+                onPreflightChange={(result) => {
+                  setPreflight(result);
+                  if (result.status === "ready") setPreflightAcknowledged(false);
+                }}
+              />
             </div>
           </div>
         )}
@@ -508,11 +549,53 @@ export default function OrderForm() {
         />
       </div>
 
+      {file && preflight.status === "loading" && (
+        <p className="text-sm text-ink/60" role="status">
+          Checking embedded image resolution…
+        </p>
+      )}
+      {preflight.status === "error" && (
+        <p className="text-sm text-proofred" role="alert">
+          Resolution preflight could not complete: {preflight.error} Choose another PDF or PPTX to continue.
+        </p>
+      )}
+      {preflightWarningCount > 0 && (
+        <div className="border border-amber-400 bg-amber-50 p-4 text-amber-950" role="group">
+          <p className="font-semibold">
+            Print-resolution warning: {preflightWarningCount} low-resolution{" "}
+            {preflightWarningCount === 1 ? "image" : "images"} detected.
+          </p>
+          <p className="mt-1 text-sm">
+            Review the highlighted areas on your proof. These elements may look soft or pixelated when printed.
+          </p>
+          <label className="mt-3 flex items-start gap-2 text-sm font-medium">
+            <input
+              id="preflight-acknowledgment"
+              type="checkbox"
+              className="mt-1 accent-ink"
+              checked={preflightAcknowledged}
+              onChange={(event) => {
+                setPreflightAcknowledged(event.target.checked);
+                setError("");
+              }}
+            />
+            <span>
+              I have reviewed the low-resolution warnings on my proof and approve printing as-is
+            </span>
+          </label>
+        </div>
+      )}
+
       {error && <p className="text-proofred text-sm" role="alert">{error}</p>}
 
       <button
         type="submit"
-        disabled={status === "checking-auth" || status === "saving"}
+        disabled={
+          status === "checking-auth" ||
+          status === "saving" ||
+          isPreflightPending ||
+          (preflightWarningCount > 0 && !preflightAcknowledged)
+        }
         className="btn-primary w-full justify-center"
       >
         {status === "checking-auth"

@@ -21,6 +21,8 @@ export function createCheckoutMetadata({
   deliveryDetails,
   deliveryAddress,
   notes,
+  preflightWarningCount = 0,
+  preflightAcknowledged = false,
   filePath,
   fileName,
 }) {
@@ -40,6 +42,8 @@ export function createCheckoutMetadata({
     delivery_region: deliveryAddress?.region || "",
     delivery_postal_code: deliveryAddress?.postalCode || "",
     delivery_country: deliveryAddress?.country || "",
+    preflight_warning_count: String(preflightWarningCount),
+    preflight_acknowledged: String(preflightAcknowledged),
     file_path: filePath,
     file_name: fileName,
   };
@@ -130,6 +134,21 @@ export async function createPaidOrderFromCheckoutSession(
   }
   if (session.currency?.toLowerCase() !== "cad") {
     throw new Error("The checkout currency is invalid.");
+  }
+
+  const preflightWarningCount = Number(metadata.preflight_warning_count ?? "0");
+  const preflightAcknowledgedValue = metadata.preflight_acknowledged ?? "false";
+  if (
+    !Number.isInteger(preflightWarningCount) ||
+    preflightWarningCount < 0 ||
+    preflightWarningCount > 1000 ||
+    !["true", "false"].includes(preflightAcknowledgedValue)
+  ) {
+    throw new Error("The checkout print-resolution confirmation is invalid.");
+  }
+  const preflightAcknowledged = preflightAcknowledgedValue === "true";
+  if (preflightWarningCount > 0 && !preflightAcknowledged) {
+    throw new Error("The low-resolution warnings were not acknowledged.");
   }
 
   const title = requiredMetadata(metadata, "title");
@@ -238,6 +257,8 @@ export async function createPaidOrderFromCheckoutSession(
     price_cents: priceCents,
     stripe_checkout_session_id: session.id,
     notes: readNotes(metadata),
+    preflight_warning_count: preflightWarningCount,
+    preflight_acknowledged: preflightAcknowledged,
   };
 
   const { data, error } = await admin.rpc("create_paid_order_from_checkout", {

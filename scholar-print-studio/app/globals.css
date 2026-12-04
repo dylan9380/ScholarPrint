@@ -108,14 +108,81 @@ body {
   background: #fff;
   height: 100%;
   overflow: hidden;
+  position: relative;
   width: 100%;
+}
+
+.poster-proof-artwork {
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .poster-proof-canvas {
   display: block;
   height: 100%;
-  object-fit: contain;
   width: 100%;
+}
+
+.proof-warning-region {
+  background: transparent;
+  border: 2px dashed;
+  cursor: pointer;
+  position: absolute;
+  z-index: 2;
+}
+
+.proof-warning-region--high {
+  border-color: #ef4444;
+}
+
+.proof-warning-region--medium {
+  border-color: #f97316;
+}
+
+.proof-warning-badge {
+  font-size: 10px;
+  font-weight: 600;
+  left: 0;
+  max-width: min(240px, 85vw);
+  overflow: hidden;
+  padding: 2px 5px;
+  position: absolute;
+  text-overflow: ellipsis;
+  top: 0;
+  white-space: nowrap;
+}
+
+.proof-warning-region--high .proof-warning-badge {
+  background: #ef4444;
+  color: #fff;
+}
+
+.proof-warning-region--medium .proof-warning-badge {
+  background: #f97316;
+  color: #fff;
+}
+
+.proof-warning-popover {
+  background: #fff;
+  border: 1px solid rgb(18 18 18 / 18%);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 20%);
+  color: #121212;
+  max-width: min(360px, calc(100% - 24px));
+  padding: 14px 36px 14px 14px;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 5;
+}
+
+.proof-warning-popover__close {
+  font-size: 20px;
+  line-height: 1;
+  position: absolute;
+  right: 10px;
+  top: 8px;
 }
 
 .proof-control {

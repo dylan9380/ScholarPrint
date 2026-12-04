@@ -127,6 +127,25 @@ export async function POST(request) {
   if (!title) return errorResponse("Enter a poster title for this order.", 400);
 
   const notes = String(formData.get("notes") ?? "").slice(0, 2000);
+  const preflightWarningCount = Number(
+    formData.get("preflightWarningCount") ?? "0"
+  );
+  const preflightAcknowledged =
+    formData.get("preflightAcknowledged") === "true";
+  if (
+    !Number.isInteger(preflightWarningCount) ||
+    preflightWarningCount < 0 ||
+    preflightWarningCount > 1000
+  ) {
+    return errorResponse("The print-resolution check is invalid.", 400);
+  }
+  if (preflightWarningCount > 0 && !preflightAcknowledged) {
+    return errorResponse(
+      "Review and acknowledge the low-resolution warnings before checkout.",
+      400
+    );
+  }
+
   const fileEntry = formData.get("file");
   const file =
     fileEntry && typeof fileEntry !== "string" && typeof fileEntry.arrayBuffer === "function"
@@ -170,6 +189,8 @@ export async function POST(request) {
     deliveryDetails,
     deliveryAddress,
     notes,
+    preflightWarningCount,
+    preflightAcknowledged,
     filePath,
     fileName: safeFilename,
   });
