@@ -4,6 +4,10 @@ import { getStripe } from "@/lib/stripe";
 import { normalizeCanadianPostalCode } from "@/lib/delivery";
 import { isPromoCode } from "@/lib/checkout-pricing";
 import { sendPromoOrderConfirmationEmail } from "@/lib/promo-order-email";
+import {
+  createPaidOrderFromCheckoutSession,
+  getPendingUploadFromSession,
+} from "@/lib/checkout-order";
 
 export const runtime = "nodejs";
 
@@ -45,84 +49,145 @@ export async function POST(request) {
     return NextResponse.json({ error: configurationError.message }, { status: 503 });
   }
 
-  const { data: order, error: orderError } = await admin
-    .from("orders")
-    .select("id, user_id, price_cents, quantity, shipping_cost_cents, delivery_method, delivery_postal_code, stripe_checkout_session_id, promo_code, promo_confirmation_email_status, promo_confirmation_email_updated_at")
-    .eq("id", orderId)
-    .maybeSingle();
+  if (event.type === "checkout.session.expired") {
+    const { data: existingOrder, error: existingOrderError } = await admin
+      .from("orders")
+      .select("id, user_id, stripe_checkout_session_id, payment_status")
+      .eq("id", orderId)
+      .maybeSingle();
 
-  if (orderError) {
-    return NextResponse.json({ error: orderError.message }, { status: 500 });
+    if (existingOrderError) {
+      return NextResponse.json({ error: existingOrderError.message }, { status: 500 });
+    }
+
+    if (existingOrder) {
+      if (
+        existingOrder.user_id !== session.metadata?.user_id ||
+        (existingOrder.stripe_checkout_session_id &&
+          existingOrder.stripe_checkout_session_id !== session.id)
+      ) {
+        return NextResponse.json({ error: "Checkout session does not match the order." }, { status: 400 });
+      }
+
+      const { error: updateError } = await admin
+        .from("orders")
+        .update({ status: "payment_expired", payment_status: "expired" })
+        .eq("id", existingOrder.id)
+        .eq("payment_status", "unpaid");
+
+      if (updateError) {
+        return NextResponse.json({ error: updateError.message }, { status: 500 });
+      }
+      return NextResponse.json({ received: true });
+    }
+
+    let pendingUpload;
+    try {
+      pendingUpload = getPendingUploadFromSession(session);
+    } catch (fileReferenceError) {
+      return NextResponse.json({ error: fileReferenceError.message }, { status: 400 });
+    }
+    if (pendingUpload) {
+      const { error: removeError } = await admin.storage
+        .from("poster-files")
+        .remove([pendingUpload.path]);
+      if (removeError) {
+        console.error("Expired checkout upload cleanup failed.", {
+          eventId: event.id,
+          orderId,
+          error: removeError.message,
+        });
+        return NextResponse.json({ error: "Expired checkout file cleanup failed." }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ received: true });
   }
-  if (!order) {
-    console.error("Stripe webhook order was not found.", { eventId: event.id, orderId });
-    return NextResponse.json({ error: "Stripe webhook order was not found." }, { status: 500 });
-  }
-  if (order.stripe_checkout_session_id !== session.id) {
-    console.error("Stripe webhook session does not match the saved order.", {
-      eventId: event.id,
-      orderId,
-    });
-    return NextResponse.json(
-      { error: "Stripe webhook session does not match the saved order." },
-      { status: 500 }
-    );
-  }
-  if (session.metadata?.user_id !== order.user_id) {
-    return NextResponse.json({ error: "Checkout user does not match the order." }, { status: 400 });
+
+  if (session.payment_status !== "paid") return NextResponse.json({ received: true });
+
+  let order;
+  if (session.metadata?.file_path) {
+    try {
+      order = await createPaidOrderFromCheckoutSession(
+        admin,
+        session,
+        session.metadata.user_id
+      );
+    } catch (orderCreationError) {
+      console.error("Paid checkout order creation failed.", {
+        eventId: event.id,
+        orderId,
+        error:
+          orderCreationError instanceof Error
+            ? orderCreationError.message
+            : "Unknown order creation error.",
+      });
+      return NextResponse.json({ error: "The paid order could not be saved." }, { status: 500 });
+    }
+  } else {
+    const { data: legacyOrder, error: orderError } = await admin
+      .from("orders")
+      .select("id, user_id, price_cents, quantity, shipping_cost_cents, delivery_method, delivery_postal_code, stripe_checkout_session_id, promo_code, promo_confirmation_email_status, promo_confirmation_email_updated_at")
+      .eq("id", orderId)
+      .maybeSingle();
+
+    if (orderError) {
+      return NextResponse.json({ error: orderError.message }, { status: 500 });
+    }
+    if (!legacyOrder) {
+      console.error("Stripe webhook order was not found.", { eventId: event.id, orderId });
+      return NextResponse.json({ error: "Stripe webhook order was not found." }, { status: 500 });
+    }
+    if (
+      legacyOrder.stripe_checkout_session_id !== session.id ||
+      session.metadata?.user_id !== legacyOrder.user_id
+    ) {
+      return NextResponse.json(
+        { error: "Stripe checkout does not match the saved order." },
+        { status: 400 }
+      );
+    }
+
+    const shippingCents = session.shipping_cost?.amount_total ?? 0;
+    if (
+      session.currency !== "cad" ||
+      session.amount_total !== legacyOrder.price_cents + legacyOrder.shipping_cost_cents ||
+      shippingCents !== legacyOrder.shipping_cost_cents ||
+      session.metadata?.delivery_method !== legacyOrder.delivery_method ||
+      Number(session.metadata?.shipping_cost_cents) !== legacyOrder.shipping_cost_cents
+    ) {
+      return NextResponse.json({ error: "Checkout amount does not match the order." }, { status: 400 });
+    }
+
+    const checkoutPostalCode =
+      session.collected_information?.shipping_details?.address?.postal_code ??
+      session.shipping_details?.address?.postal_code;
+    const addressNeedsReview =
+      legacyOrder.delivery_method !== "conference" &&
+      (typeof checkoutPostalCode !== "string" ||
+        normalizeCanadianPostalCode(checkoutPostalCode) !==
+          normalizeCanadianPostalCode(legacyOrder.delivery_postal_code || ""));
+    const nextStatus = addressNeedsReview ? "address_review" : "submitted";
+    const { error: updateError } = await admin
+      .from("orders")
+      .update({ status: nextStatus, payment_status: "paid" })
+      .eq("id", legacyOrder.id);
+
+    if (updateError) {
+      return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
+    order = { ...legacyOrder, status: nextStatus, payment_status: "paid" };
   }
 
   const promoOrder = isPromoCode(order.promo_code);
-  console.info("Stripe webhook matched an order.", {
+  console.info("Stripe webhook matched a paid order.", {
     eventId: event.id,
     orderId: order.id,
     promoOrder,
     emailStatus: order.promo_confirmation_email_status,
   });
 
-  if (event.type === "checkout.session.completed") {
-    if (session.payment_status !== "paid") return NextResponse.json({ received: true });
-    const shippingCents = session.shipping_cost?.amount_total ?? 0;
-    if (
-      session.currency !== "cad" ||
-      session.amount_total !== order.price_cents + order.shipping_cost_cents ||
-      shippingCents !== order.shipping_cost_cents ||
-      session.metadata?.delivery_method !== order.delivery_method ||
-      Number(session.metadata?.shipping_cost_cents) !== order.shipping_cost_cents
-    ) {
-      return NextResponse.json({ error: "Checkout amount does not match the order." }, { status: 400 });
-    }
-
-    if (order.delivery_method !== "conference") {
-      const checkoutPostalCode =
-        session.collected_information?.shipping_details?.address?.postal_code ??
-        session.shipping_details?.address?.postal_code;
-      if (
-        typeof checkoutPostalCode !== "string" ||
-        normalizeCanadianPostalCode(checkoutPostalCode) !==
-          normalizeCanadianPostalCode(order.delivery_postal_code || "")
-      ) {
-        const { error: reviewError } = await admin
-          .from("orders")
-          .update({ status: "address_review", payment_status: "paid" })
-          .eq("id", order.id);
-        if (reviewError) {
-          return NextResponse.json({ error: reviewError.message }, { status: 500 });
-        }
-        return NextResponse.json({ received: true });
-      }
-    }
-
-    const { error: updateError } = await admin
-      .from("orders")
-      .update({ status: "submitted", payment_status: "paid" })
-      .eq("id", order.id);
-
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
-    }
-
-    if (promoOrder) {
+  if (promoOrder) {
       const emailStatus = order.promo_confirmation_email_status;
       const updatedAt = order.promo_confirmation_email_updated_at
         ? Date.parse(order.promo_confirmation_email_updated_at)
@@ -253,17 +318,6 @@ export async function POST(request) {
           orderId: order.id,
         });
       }
-    }
-  } else {
-    const { error: updateError } = await admin
-      .from("orders")
-      .update({ status: "payment_expired", payment_status: "expired" })
-      .eq("id", order.id)
-      .eq("payment_status", "unpaid");
-
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
-    }
   }
 
   return NextResponse.json({ received: true });

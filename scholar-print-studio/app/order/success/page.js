@@ -7,6 +7,7 @@ import { formatDeliveryAddress } from "@/lib/delivery-address";
 import { formatCAD } from "@/lib/format-currency";
 import { normalizeCanadianPostalCode } from "@/lib/delivery";
 import { isPromoCode } from "@/lib/checkout-pricing";
+import { createPaidOrderFromCheckoutSession } from "@/lib/checkout-order";
 
 export const metadata = {
   title: "Order Confirmation",
@@ -29,39 +30,11 @@ export default async function OrderSuccessPage({ searchParams }) {
     return <Message title="Payment could not be confirmed" body="The checkout session is missing." />;
   }
 
-  const { data: order, error: orderError } = await supabase
-    .from("orders")
-    .select("id, user_id, title, price_cents, shipping_cost_cents, delivery_method, payment_status, promo_code, conference, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country")
-    .eq("stripe_checkout_session_id", sessionId)
-    .maybeSingle();
-
-  if (orderError || !order) {
-    return (
-      <Message
-        title="Payment could not be confirmed"
-        body={orderError?.message ?? "We couldn’t find an order for this checkout session."}
-      />
-    );
-  }
-
   let session;
   try {
     session = await getStripe().checkout.sessions.retrieve(sessionId);
   } catch (stripeError) {
     return <Message title="Payment confirmation is delayed" body={stripeError.message} />;
-  }
-
-  if (
-    order.user_id !== user.id ||
-    session.metadata?.order_id !== order.id ||
-    session.metadata?.user_id !== user.id ||
-    session.currency !== "cad" ||
-    session.amount_total !== order.price_cents + order.shipping_cost_cents ||
-    (session.shipping_cost?.amount_total ?? 0) !== order.shipping_cost_cents ||
-    session.metadata?.delivery_method !== order.delivery_method ||
-    Number(session.metadata?.shipping_cost_cents) !== order.shipping_cost_cents
-  ) {
-    return <Message title="Payment could not be confirmed" body="Checkout details do not match this order." />;
   }
 
   if (session.payment_status !== "paid") {
@@ -73,15 +46,59 @@ export default async function OrderSuccessPage({ searchParams }) {
     );
   }
 
-  if (order.delivery_method !== "conference") {
+  let order;
+  if (session.metadata?.file_path) {
+    try {
+      const admin = createAdminClient();
+      order = await createPaidOrderFromCheckoutSession(admin, session, user.id);
+    } catch (orderError) {
+      return (
+        <Message
+          title="Payment received — order processing"
+          body={`Your payment was received, but the order could not be saved yet: ${orderError.message}`}
+        />
+      );
+    }
+  } else {
+    const { data: legacyOrder, error: orderError } = await supabase
+      .from("orders")
+      .select("id, user_id, title, price_cents, shipping_cost_cents, delivery_method, payment_status, promo_code, conference, delivery_address_line1, delivery_address_line2, delivery_city, delivery_region, delivery_postal_code, delivery_country, stripe_checkout_session_id")
+      .eq("stripe_checkout_session_id", sessionId)
+      .maybeSingle();
+
+    if (orderError || !legacyOrder) {
+      return (
+        <Message
+          title="Payment could not be confirmed"
+          body={orderError?.message ?? "We couldn’t find an order for this checkout session."}
+        />
+      );
+    }
+
+    if (
+      legacyOrder.user_id !== user.id ||
+      session.metadata?.order_id !== legacyOrder.id ||
+      session.metadata?.user_id !== user.id ||
+      session.currency !== "cad" ||
+      session.amount_total !== legacyOrder.price_cents + legacyOrder.shipping_cost_cents ||
+      (session.shipping_cost?.amount_total ?? 0) !== legacyOrder.shipping_cost_cents ||
+      session.metadata?.delivery_method !== legacyOrder.delivery_method ||
+      Number(session.metadata?.shipping_cost_cents) !== legacyOrder.shipping_cost_cents
+    ) {
+      return <Message title="Payment could not be confirmed" body="Checkout details do not match this order." />;
+    }
+
     const checkoutPostalCode =
       session.collected_information?.shipping_details?.address?.postal_code ??
       session.shipping_details?.address?.postal_code;
-    if (
-      typeof checkoutPostalCode !== "string" ||
-      normalizeCanadianPostalCode(checkoutPostalCode) !==
-        normalizeCanadianPostalCode(order.delivery_postal_code || "")
-    ) {
+    const addressNeedsReview =
+      legacyOrder.delivery_method !== "conference" &&
+      (typeof checkoutPostalCode !== "string" ||
+        normalizeCanadianPostalCode(checkoutPostalCode) !==
+          normalizeCanadianPostalCode(legacyOrder.delivery_postal_code || ""));
+    const status = addressNeedsReview ? "address_review" : "submitted";
+
+    if (legacyOrder.payment_status !== "paid" || legacyOrder.status !== status) {
       let admin;
       try {
         admin = createAdminClient();
@@ -91,37 +108,24 @@ export default async function OrderSuccessPage({ searchParams }) {
 
       const { error: updateError } = await admin
         .from("orders")
-        .update({ status: "address_review", payment_status: "paid" })
-        .eq("id", order.id);
-      if (updateError) {
-        return <Message title="Payment received" body={`Delivery address review could not be recorded: ${updateError.message}`} />;
-      }
+        .update({ status, payment_status: "paid" })
+        .eq("id", legacyOrder.id);
 
-      return (
-        <Message
-          title="Payment received — delivery address review needed"
-          body="The postal code entered in Stripe checkout differed from the one used to calculate delivery. Your order is on hold while the delivery details are reviewed."
-        />
-      );
+      if (updateError) {
+        return <Message title="Payment received" body={`Order update failed: ${updateError.message}`} />;
+      }
     }
+
+    order = { ...legacyOrder, payment_status: "paid", status };
   }
 
-  if (order.payment_status !== "paid") {
-    let admin;
-    try {
-      admin = createAdminClient();
-    } catch (configurationError) {
-      return <Message title="Payment received" body={configurationError.message} />;
-    }
-
-    const { error: updateError } = await admin
-      .from("orders")
-      .update({ status: "submitted", payment_status: "paid" })
-      .eq("id", order.id);
-
-    if (updateError) {
-      return <Message title="Payment received" body={`Order update failed: ${updateError.message}`} />;
-    }
+  if (order.status === "address_review") {
+    return (
+      <Message
+        title="Payment received — delivery address review needed"
+        body="The postal code entered in Stripe checkout differed from the one used to calculate delivery. Your order is on hold while the delivery details are reviewed."
+      />
+    );
   }
 
   const isPromoOrder = isPromoCode(order.promo_code);

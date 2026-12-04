@@ -80,12 +80,22 @@ git push -u origin main
 
 ### Manage order progress
 - Apply `supabase/migrations/20261203000000_order_status_tracking.sql` to an
-  existing Supabase database before deploying. Fresh databases created from
-  `supabase/schema.sql` already include this tracking table and trigger.
+  existing Supabase database before deploying.
+- Apply `supabase/migrations/20261203223000_create_paid_orders_after_payment.sql`
+  after the status-tracking migration. Existing databases need both migrations;
+  fresh databases created from `supabase/schema.sql` already include them.
 - Sign in with an admin account and open `/admin/orders` to update paid orders.
   Customers see a timestamped progress history in **My Orders** and receive
   an email after each status change. If an email fails, the admin page shows
   the error and offers a retry button.
+
+### Order creation after payment
+- Checkout details and the uploaded file are staged until Stripe confirms
+  payment. The order and its file record are created atomically from the
+  verified Stripe session; abandoned sessions' temporary uploads are removed
+  when Stripe expires the session.
+- Ensure the Stripe webhook is configured for `checkout.session.completed` and
+  `checkout.session.expired`, with `STRIPE_WEBHOOK_SECRET` set in the app.
 
 ### 6. Make yourself an admin
 Sign up on the live site once with your own email, then in the Supabase
@@ -94,9 +104,3 @@ Sign up on the live site once with your own email, then in the Supabase
 update public.profiles set is_admin = true where email = 'you@example.com';
 ```
 This enables the admin-only order management page at `/admin/orders`.
-
-## Not built yet (good next steps)
-- Stripe checkout on the order form
-- Pricing calculation (currently orders are saved without a price — you'd
-  fill `price_cents` in manually or wire up the same pricing logic from the
-  quote calculator)
