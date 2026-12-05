@@ -102,7 +102,7 @@ git push -u origin main
 
 ### Print-resolution preflight
 - The order form checks embedded raster images in the first PDF page or PPTX
-  slide, overlays images below 150 effective DPI, and requires acknowledgment
+  slide, overlays images below 100 effective DPI, and requires acknowledgment
   before payment when warnings are present. Vector artwork is not flagged.
 - A warning count and acknowledgment are saved on paid orders. The proof
   viewer includes a 1:1 print-scale zoom control for inspecting image sharpness.

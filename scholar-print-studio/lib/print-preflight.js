@@ -47,7 +47,7 @@ function createWarning({
     pixelWidth / printWidthInches,
     pixelHeight / printHeightInches
   );
-  if (effectiveDpi >= 150) return null;
+  if (effectiveDpi >= 100) return null;
 
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
@@ -68,7 +68,7 @@ function createWarning({
     printWidthInches,
     printHeightInches,
     effectiveDpi,
-    severity: effectiveDpi < 100 ? "high" : "medium",
+    severity: "high",
   };
 }
 

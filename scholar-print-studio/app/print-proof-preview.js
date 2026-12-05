@@ -343,32 +343,24 @@ export default function PrintProofPreview({ file, onPreflightChange }) {
               />
               {showResolutionWarnings &&
                 resolutionWarnings.map((warning) => {
-                  const isHighRisk = warning.severity === "high";
                   return (
                     <button
                       key={warning.id}
                       type="button"
-                      className={`proof-warning-region ${
-                        isHighRisk
-                          ? "proof-warning-region--high"
-                          : "proof-warning-region--medium"
-                      }`}
+                      className="proof-warning-region proof-warning-region--high"
                       style={{
                         left: `${warning.x}%`,
                         top: `${warning.y}%`,
                         width: `${warning.width}%`,
                         height: `${warning.height}%`,
                       }}
-                      aria-label={`${Math.round(warning.effectiveDpi)} DPI ${
-                        isHighRisk ? "blurry" : "may print soft"
-                      } image`}
+                      aria-label={`${Math.round(warning.effectiveDpi)} DPI blurry image`}
                       onPointerDown={(event) => event.stopPropagation()}
                       onPointerEnter={() => setActiveWarningId(warning.id)}
                       onClick={() => setActiveWarningId(warning.id)}
                     >
                       <span className="proof-warning-badge">
-                        ⚠ {Math.round(warning.effectiveDpi)} DPI ·{" "}
-                        {isHighRisk ? "Blurry" : "Soft"}
+                        ⚠ {Math.round(warning.effectiveDpi)} DPI · Blurry
                       </span>
                     </button>
                   );
@@ -387,10 +379,7 @@ export default function PrintProofPreview({ file, onPreflightChange }) {
               ×
             </button>
             <p className="font-semibold">
-              {Math.round(activeWarning.effectiveDpi)} DPI ·{" "}
-              {activeWarning.severity === "high"
-                ? "Will print blurry / pixelated"
-                : "May print slightly soft"}
+              {Math.round(activeWarning.effectiveDpi)} DPI · Will print blurry / pixelated
             </p>
             <p className="mt-1 text-xs">
               {activeWarning.pixelWidth} × {activeWarning.pixelHeight} px printed at{" "}

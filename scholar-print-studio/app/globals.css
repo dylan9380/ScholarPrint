@@ -137,10 +137,6 @@ body {
   border-color: #ef4444;
 }
 
-.proof-warning-region--medium {
-  border-color: #f97316;
-}
-
 .proof-warning-badge {
   font-size: 10px;
   font-weight: 600;
@@ -156,11 +152,6 @@ body {
 
 .proof-warning-region--high .proof-warning-badge {
   background: #ef4444;
-  color: #fff;
-}
-
-.proof-warning-region--medium .proof-warning-badge {
-  background: #f97316;
   color: #fff;
 }
 
