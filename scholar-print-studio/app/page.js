@@ -57,10 +57,31 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="order" className="scroll-mt-8 bg-white/70 border-y border-ink/10">
-        <div className="max-w-xl mx-auto px-6 py-16">
-          <p className="font-mono text-xs uppercase tracking-widest text-cyan mb-3">Start an order</p>
-          <h2 className="font-display text-3xl font-semibold mb-2">Your poster, made simple.</h2>
+      <section
+        id="order"
+        className="scroll-mt-8 border-y border-[#2A2E35]/10 bg-[#FAF9F6]"
+      >
+        <div className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
+          <div className="mb-10 max-w-3xl">
+            <p className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[#E04F33]">
+              <span
+                className="grid grid-cols-2 gap-0.5"
+                aria-hidden="true"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#06B6D4]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#EC4899]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#EAB308]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#18181B]" />
+              </span>
+              Start an order
+            </p>
+            <h2 className="font-display text-4xl font-semibold leading-tight tracking-[-0.04em] text-[#141619] sm:text-5xl">
+              Configure your print.
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#141619]/65">
+              Set the details, review your proof, and confirm the print specification before checkout.
+            </p>
+          </div>
           <OrderForm />
         </div>
       </section>

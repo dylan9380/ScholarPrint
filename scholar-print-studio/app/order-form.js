@@ -253,6 +253,17 @@ export default function OrderForm() {
     }
   }
 
+  function handleFileSelection(nextFile) {
+    setFile(nextFile);
+    setPreflight({
+      status: nextFile ? "loading" : "idle",
+      warnings: [],
+      error: "",
+    });
+    setPreflightAcknowledged(false);
+    setError("");
+  }
+
   return (
     <>
     {isSignedIn === false && (
@@ -265,7 +276,12 @@ export default function OrderForm() {
         Signed in as <span className="font-semibold text-ink">{customerName || "you"}</span>.
       </p>
     )}
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      className="order-form grid grid-cols-1 items-start gap-8 lg:grid-cols-12"
+      noValidate
+    >
+      <div className="space-y-7 lg:col-span-7">
       <div>
         <label htmlFor="customer-name" className="field-label">Your full name</label>
         <input
@@ -292,11 +308,22 @@ export default function OrderForm() {
         />
       </div>
 
-      <div className="border border-ink/10 bg-paper/60 p-4 rounded-sm">
-        <p className="field-label mb-2">Poster details</p>
-        <p className="font-display text-lg font-semibold">Full-colour printing</p>
-        <p className="mt-1 text-sm text-ink/70">
-          Standard 3 ft × 4 ft poster on matte paper.
+      <div className="border border-stone-200 border-l-4 border-l-[#E04F33] bg-white p-4 shadow-sm sm:p-5">
+        <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#141619]/55">
+          Press specification
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {['36" × 48"', "600 DPI", "Matte Stock"].map((specification) => (
+            <span
+              key={specification}
+              className="border border-stone-200 bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wide text-[#141619]"
+            >
+              {specification}
+            </span>
+          ))}
+        </div>
+        <p className="mt-3 font-display text-sm font-semibold text-[#141619]">
+          Full-colour printing on matte paper.
         </p>
       </div>
 
@@ -344,54 +371,9 @@ export default function OrderForm() {
               ? "That code isn’t recognized. Check it or remove it to continue."
               : "Have a discount code? Enter it here."}
         </p>
-        <div className="mt-4 border-t border-ink/15 pt-4" aria-live="polite">
-          <div className="flex items-baseline justify-between gap-4 text-sm">
-            <span className="text-ink/60">Price per poster</span>
-            <span className="font-display font-semibold">
-              {promoApplied && (
-                <del className="mr-2 font-normal text-ink/50">{formatPrice(STANDARD_UNIT_PRICE_CENTS)}</del>
-              )}
-              {formatPrice(promoApplied ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS)}
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-4">
-            <span className="text-sm text-ink/60">Delivery / Shipping</span>
-            <span className="font-display font-semibold">
-              {promoApplied || deliveryDetails?.shippingCents === 0
-                ? "Free"
-                : deliveryDetails
-                  ? formatPrice(deliveryDetails.shippingCents)
-                  : "Enter postal code"}
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-4">
-            <span className="text-sm text-ink/60">
-              Order total <span className="font-mono text-xs">× {priceQuantity}</span>
-            </span>
-            <span className="font-display text-xl font-bold">
-              {promoApplied && isValidQuantity && (
-                <del className="mr-2 text-sm font-normal text-ink/50">
-                  {formatPrice(baseTotalCents)}
-                </del>
-              )}
-              {isValidQuantity && (promoApplied || deliveryDetails) ? formatPrice(totalCents) : "—"}
-            </span>
-          </div>
-          {!promoApplied && !deliveryDetails && (
-            <p className="mt-2 text-right text-xs text-ink/50">
-              Enter a valid Canadian postal code to calculate delivery and the final total.
-            </p>
-          )}
-        </div>
       </div>
 
-      {promoApplied ? (
-        <div className="border border-ink/10 bg-paper/60 p-4 rounded-sm">
-          <p className="field-label mb-1">Delivery destination</p>
-          <p className="font-display font-semibold">{PROMO_CONFERENCE}</p>
-          <p className="text-sm text-ink/60 mt-1">This destination is fixed for promo orders.</p>
-        </div>
-      ) : (
+      {!promoApplied && (
         <fieldset className="border border-ink/10 p-4 rounded-sm">
           <legend className="field-label px-1">Delivery address</legend>
           <p className="mb-4 text-sm text-ink/60">
@@ -506,27 +488,63 @@ export default function OrderForm() {
 
       <div>
         <label htmlFor="poster-file" className="field-label">Poster file (PDF or PPTX)</label>
-        <input
-          id="poster-file"
-          type="file"
-          accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-          className="field-input"
-          required
-          onChange={(e) => {
-            const nextFile = e.target.files?.[0] ?? null;
-            setFile(nextFile);
-            setPreflight({
-              status: nextFile ? "loading" : "idle",
-              warnings: [],
-              error: "",
-            });
-            setPreflightAcknowledged(false);
-            setError("");
+        <div
+          className={`overflow-hidden border-2 border-dashed transition ${
+            file
+              ? "border-emerald-600 bg-emerald-50/40"
+              : "border-stone-300 bg-white hover:border-[#E04F33] hover:bg-orange-50/30"
+          }`}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            handleFileSelection(event.dataTransfer.files?.[0] ?? null);
           }}
-        />
+        >
+          <input
+            id="poster-file"
+            type="file"
+            accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            className="peer sr-only"
+            aria-describedby="poster-file-hint"
+            required
+            onChange={(event) =>
+              handleFileSelection(event.target.files?.[0] ?? null)
+            }
+          />
+          <label
+            htmlFor="poster-file"
+            className="block cursor-pointer p-5 outline-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#E04F33]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="font-display text-base font-semibold text-[#141619]">
+                  {file ? "File attached" : "Drop your print-ready file"}
+                </p>
+                <p id="poster-file-hint" className="mt-1 text-xs text-[#141619]/60">
+                  {file ? file.name : "Drop a file here or choose one from your device."}
+                </p>
+              </div>
+              <div className="flex gap-2" aria-label="Accepted file formats">
+                <span className="border border-stone-300 bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#141619]">
+                  PDF
+                </span>
+                <span className="border border-stone-300 bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#141619]">
+                  PPTX
+                </span>
+              </div>
+            </div>
+            {file && (
+              <p className="mt-3 break-all border-t border-emerald-700/15 pt-3 font-mono text-xs font-medium text-emerald-900">
+                {file.name}
+              </p>
+            )}
+          </label>
+        </div>
         {file && (
           <div className="mt-4 border border-ink/15 rounded-sm overflow-hidden">
-            <div className="bg-paper/70 px-4 py-2 text-sm font-medium">{file.name}</div>
+            <div className="bg-paper/70 px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/65">
+              Interactive print proof
+            </div>
             <div className="p-3 sm:p-4">
               <PrintProofPreview
                 file={file}
@@ -550,63 +568,147 @@ export default function OrderForm() {
           placeholder="Deadline, preferred delivery details, colour matching, or other print notes."
         />
       </div>
+      </div>
 
-      {file && preflight.status === "loading" && (
-        <p className="text-sm text-ink/60" role="status">
-          Checking embedded image resolution…
-        </p>
-      )}
-      {preflight.status === "error" && (
-        <p className="text-sm text-proofred" role="alert">
-          Resolution preflight could not complete: {preflight.error} Choose another PDF or PPTX to continue.
-        </p>
-      )}
-      {preflightWarningCount > 0 && (
-        <div className="border border-amber-400 bg-amber-50 p-4 text-amber-950" role="group">
-          <p className="font-semibold">
-            Print-resolution warning: {preflightWarningCount} low-resolution{" "}
-            {preflightWarningCount === 1 ? "image" : "images"} detected.
+      <aside className="self-start lg:sticky lg:top-8 lg:col-span-5">
+        <div className="border border-[#2A2E35] bg-[#141619] p-5 text-[#FAF9F6] shadow-[0_18px_48px_rgba(20,22,25,0.12)] sm:p-6">
+          <div className="flex items-center justify-between gap-4 border-b border-[#2A2E35] pb-4">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#FAF9F6]/55">
+              Order summary
+            </p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#FAF9F6]/55">
+              {priceQuantity} {priceQuantity === 1 ? "copy" : "copies"}
+            </p>
+          </div>
+
+          <div className="py-5">
+            <h3 className="font-display text-xl font-semibold tracking-tight">
+              36&quot; × 48&quot; · Full colour
+            </h3>
+            <p className="mt-1 text-sm text-[#FAF9F6]/60">Matte stock</p>
+          </div>
+
+          <p className="border border-emerald-700/50 bg-emerald-950/60 px-3 py-2.5 text-xs leading-relaxed text-emerald-300">
+            Free delivery in GTA &amp; Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada
           </p>
-          <p className="mt-1 text-sm">
-            Review the highlighted areas on your proof. These elements may look soft or pixelated when printed.
+
+          {promoApplied && (
+            <div className="mt-4 border border-[#2A2E35] px-3 py-3">
+              <p className="font-mono text-[9px] uppercase tracking-wider text-[#FAF9F6]/45">
+                Delivery destination
+              </p>
+              <p className="mt-1 text-sm font-medium">{PROMO_CONFERENCE}</p>
+            </div>
+          )}
+
+          {file && preflight.status === "loading" && (
+            <p className="mt-4 text-xs text-[#FAF9F6]/65" role="status">
+              Checking embedded image resolution…
+            </p>
+          )}
+          {preflight.status === "error" && (
+            <p className="mt-4 text-sm text-rose-300" role="alert">
+              Resolution preflight could not complete: {preflight.error} Choose another PDF or PPTX to continue.
+            </p>
+          )}
+          {preflightWarningCount > 0 && (
+            <div className="mt-4 border border-amber-400 bg-amber-50 p-4 text-amber-950" role="group">
+              <p className="font-semibold">
+                Print-resolution warning: {preflightWarningCount} low-resolution{" "}
+                {preflightWarningCount === 1 ? "image" : "images"} detected.
+              </p>
+              <p className="mt-1 text-sm">
+                Review the highlighted areas on your proof. These elements may look soft or pixelated when printed.
+              </p>
+              <label className="mt-3 flex items-start gap-2 text-sm font-medium">
+                <input
+                  id="preflight-acknowledgment"
+                  type="checkbox"
+                  className="mt-1 accent-ink"
+                  checked={preflightAcknowledged}
+                  onChange={(event) => {
+                    setPreflightAcknowledged(event.target.checked);
+                    setError("");
+                  }}
+                />
+                <span>
+                  I have reviewed the low-resolution warnings on my proof and approve printing as-is
+                </span>
+              </label>
+            </div>
+          )}
+
+          <div className="mt-5 space-y-3 border-y border-[#2A2E35] py-4 font-mono text-xs tabular-nums" aria-live="polite">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-[#FAF9F6]/60">Price per poster</span>
+              <span className="text-right">
+                {promoApplied && (
+                  <del className="mr-2 text-[#FAF9F6]/45">
+                    {formatPrice(STANDARD_UNIT_PRICE_CENTS)}
+                  </del>
+                )}
+                {formatPrice(promoApplied ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-[#FAF9F6]/60">Delivery / Shipping</span>
+              <span className="text-right">
+                {promoApplied || deliveryDetails?.shippingCents === 0
+                  ? "Free"
+                  : deliveryDetails
+                    ? formatPrice(deliveryDetails.shippingCents)
+                    : "Enter postal code"}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-[#2A2E35] pt-3">
+              <span className="text-[#FAF9F6]/75">
+                Order total <span className="text-[10px] text-[#FAF9F6]/45">× {priceQuantity}</span>
+              </span>
+              <span className="text-right font-semibold">
+                {promoApplied && isValidQuantity && (
+                  <del className="mr-2 text-xs font-normal text-[#FAF9F6]/45">
+                    {formatPrice(baseTotalCents)}
+                  </del>
+                )}
+                {isValidQuantity && (promoApplied || deliveryDetails)
+                  ? formatPrice(totalCents)
+                  : "—"}
+              </span>
+            </div>
+            {!promoApplied && !deliveryDetails && (
+              <p className="pt-1 text-right font-sans text-[11px] leading-relaxed text-[#FAF9F6]/45">
+                Enter a valid Canadian postal code to calculate delivery and the final total.
+              </p>
+            )}
+          </div>
+
+          {error && (
+            <p className="mt-4 text-sm text-rose-300" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={
+              status === "checking-auth" ||
+              status === "saving" ||
+              isPreflightPending ||
+              (preflightWarningCount > 0 && !preflightAcknowledged)
+            }
+            className="order-payment-button mt-5 w-full justify-center"
+          >
+            {status === "checking-auth"
+              ? "Checking sign-in…"
+              : status === "saving"
+                ? "Preparing secure checkout…"
+                : "Continue to payment"}
+          </button>
+          <p className="mt-3 text-center font-mono text-[9px] uppercase tracking-wider text-[#FAF9F6]/40">
+            Secure payment via Stripe
           </p>
-          <label className="mt-3 flex items-start gap-2 text-sm font-medium">
-            <input
-              id="preflight-acknowledgment"
-              type="checkbox"
-              className="mt-1 accent-ink"
-              checked={preflightAcknowledged}
-              onChange={(event) => {
-                setPreflightAcknowledged(event.target.checked);
-                setError("");
-              }}
-            />
-            <span>
-              I have reviewed the low-resolution warnings on my proof and approve printing as-is
-            </span>
-          </label>
         </div>
-      )}
-
-      {error && <p className="text-proofred text-sm" role="alert">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={
-          status === "checking-auth" ||
-          status === "saving" ||
-          isPreflightPending ||
-          (preflightWarningCount > 0 && !preflightAcknowledged)
-        }
-        className="btn-primary w-full justify-center"
-      >
-        {status === "checking-auth"
-          ? "Checking sign-in…"
-          : status === "saving"
-            ? "Preparing secure checkout…"
-            : "Continue to payment"}
-      </button>
-
+      </aside>
     </form>
       {authOpen && (
         <AuthModal
