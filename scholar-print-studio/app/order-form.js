@@ -294,8 +294,10 @@ export default function OrderForm() {
 
       <div className="border border-ink/10 bg-paper/60 p-4 rounded-sm">
         <p className="field-label mb-2">Poster details</p>
-        <p className="font-display font-semibold">Standard 3 ft × 4 ft · Matte paper</p>
-        <p className="text-sm text-ink/60 mt-1">One paper type, printed on matte stock.</p>
+        <p className="font-display text-lg font-semibold">Full-colour printing</p>
+        <p className="mt-1 text-sm text-ink/70">
+          Standard 3 ft × 4 ft poster on matte paper.
+        </p>
       </div>
 
       <div>
