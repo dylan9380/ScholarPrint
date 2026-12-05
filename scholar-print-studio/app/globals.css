@@ -207,36 +207,38 @@ body {
 }
 
 .field-input {
-  @apply w-full border border-ink/15 bg-white px-3 py-2.5 rounded-sm text-[15px] focus:outline-none focus:border-cyan;
+  @apply w-full border bg-white px-3 py-2.5 rounded-lg text-[15px] shadow-sm focus:outline-none;
+  border-color: #DDD8CF;
 }
 
 .order-form .field-input:focus {
-  border-color: #E04F33;
-  box-shadow: 0 0 0 3px rgb(224 79 51 / 18%);
+  border-color: #D95338;
+  box-shadow: 0 0 0 2px rgb(217 83 56 / 15%);
 }
 
 .order-payment-button {
   align-items: center;
-  background: #E04F33;
-  border: 1px solid #E04F33;
-  border-radius: 2px;
-  color: #FAF9F6;
+  background: #D95338;
+  border: 1px solid #D95338;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(31 36 33 / 8%);
+  color: #fff;
   display: inline-flex;
   font-family: var(--font-display);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   gap: 0.5rem;
   padding: 0.875rem 1.25rem;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .order-payment-button:hover:not(:disabled) {
-  background: #C94026;
-  border-color: #C94026;
+  background: #C4452B;
+  border-color: #C4452B;
 }
 
 .order-payment-button:focus-visible {
-  outline: 2px solid #E04F33;
+  outline: 2px solid #D95338;
   outline-offset: 3px;
 }
 

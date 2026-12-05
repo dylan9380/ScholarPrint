@@ -308,21 +308,21 @@ export default function OrderForm() {
         />
       </div>
 
-      <div className="border border-stone-200 border-l-4 border-l-[#E04F33] bg-white p-4 shadow-sm sm:p-5">
-        <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#141619]/55">
+      <div className="rounded-xl border border-[#DDD8CF] border-l-4 border-l-[#D95338] bg-white p-4 shadow-sm sm:p-5">
+        <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5C615E]">
           Press specification
         </p>
         <div className="flex flex-wrap gap-2">
           {['36" × 48"', "600 DPI", "Matte Stock"].map((specification) => (
             <span
               key={specification}
-              className="border border-stone-200 bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wide text-[#141619]"
+              className="border border-[#E2DDD5] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-wide text-[#1F2421]"
             >
               {specification}
             </span>
           ))}
         </div>
-        <p className="mt-3 font-display text-sm font-semibold text-[#141619]">
+        <p className="mt-3 font-display text-sm font-semibold text-[#1F2421]">
           Full-colour printing on matte paper.
         </p>
       </div>
@@ -348,7 +348,7 @@ export default function OrderForm() {
         )}
       </div>
 
-      <div className="border border-ink/10 p-4 rounded-sm">
+      <div className="rounded-lg border border-[#E2DDD5] bg-white p-4 shadow-sm">
         <label htmlFor="promo-code" className="field-label">Discount code</label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -374,7 +374,7 @@ export default function OrderForm() {
       </div>
 
       {!promoApplied && (
-        <fieldset className="border border-ink/10 p-4 rounded-sm">
+        <fieldset className="rounded-lg border border-[#E2DDD5] bg-white/50 p-4">
           <legend className="field-label px-1">Delivery address</legend>
           <p className="mb-4 text-sm text-ink/60">
             Delivery pricing is based on your Canadian postal code.
@@ -449,7 +449,7 @@ export default function OrderForm() {
                       ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                       : deliveryDetails
                         ? "border-cyan/30 bg-cyan/5 text-ink"
-                        : "border-ink/10 bg-paper/60 text-ink/60"
+                        : "border-[#E2DDD5] bg-[#FAF9F6] text-[#5C615E]"
                   }`}
                   aria-live="polite"
                   role="status"
@@ -489,10 +489,10 @@ export default function OrderForm() {
       <div>
         <label htmlFor="poster-file" className="field-label">Poster file (PDF or PPTX)</label>
         <div
-          className={`overflow-hidden border-2 border-dashed transition ${
+          className={`overflow-hidden rounded-lg border-2 border-dashed shadow-sm transition ${
             file
               ? "border-emerald-600 bg-emerald-50/40"
-              : "border-stone-300 bg-white hover:border-[#E04F33] hover:bg-orange-50/30"
+              : "border-[#DDD8CF] bg-white hover:border-[#D95338] hover:bg-orange-50/30"
           }`}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
@@ -513,22 +513,22 @@ export default function OrderForm() {
           />
           <label
             htmlFor="poster-file"
-            className="block cursor-pointer p-5 outline-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#E04F33]"
+            className="block cursor-pointer p-5 outline-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#D95338]"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="font-display text-base font-semibold text-[#141619]">
+                <p className="font-display text-base font-semibold text-[#1F2421]">
                   {file ? "File attached" : "Drop your print-ready file"}
                 </p>
-                <p id="poster-file-hint" className="mt-1 text-xs text-[#141619]/60">
+                <p id="poster-file-hint" className="mt-1 text-xs text-[#5C615E]">
                   {file ? file.name : "Drop a file here or choose one from your device."}
                 </p>
               </div>
               <div className="flex gap-2" aria-label="Accepted file formats">
-                <span className="border border-stone-300 bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#141619]">
+                <span className="border border-[#DDD8CF] bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#1F2421]">
                   PDF
                 </span>
-                <span className="border border-stone-300 bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#141619]">
+                <span className="border border-[#DDD8CF] bg-[#FAF9F6] px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#1F2421]">
                   PPTX
                 </span>
               </div>
@@ -541,7 +541,7 @@ export default function OrderForm() {
           </label>
         </div>
         {file && (
-          <div className="mt-4 border border-ink/15 rounded-sm overflow-hidden">
+          <div className="mt-4 overflow-hidden rounded-lg border border-[#E2DDD5] shadow-sm">
             <div className="bg-paper/70 px-4 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink/65">
               Interactive print proof
             </div>
@@ -571,12 +571,12 @@ export default function OrderForm() {
       </div>
 
       <aside className="self-start lg:sticky lg:top-8 lg:col-span-5">
-        <div className="border border-[#2A2E35] bg-[#141619] p-5 text-[#FAF9F6] shadow-[0_18px_48px_rgba(20,22,25,0.12)] sm:p-6">
-          <div className="flex items-center justify-between gap-4 border-b border-[#2A2E35] pb-4">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#FAF9F6]/55">
+        <div className="rounded-xl border border-[#E2DDD5] bg-[#F2EFE9] p-5 text-[#1F2421] shadow-sm sm:p-6">
+          <div className="flex items-center justify-between gap-4 border-b border-[#E2DDD5] pb-4">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5C615E]">
               Order summary
             </p>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[#FAF9F6]/55">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#5C615E]">
               {priceQuantity} {priceQuantity === 1 ? "copy" : "copies"}
             </p>
           </div>
@@ -585,16 +585,16 @@ export default function OrderForm() {
             <h3 className="font-display text-xl font-semibold tracking-tight">
               36&quot; × 48&quot; · Full colour
             </h3>
-            <p className="mt-1 text-sm text-[#FAF9F6]/60">Matte stock</p>
+            <p className="mt-1 text-sm text-[#5C615E]">Matte stock</p>
           </div>
 
-          <p className="border border-emerald-700/50 bg-emerald-950/60 px-3 py-2.5 text-xs leading-relaxed text-emerald-300">
+          <p className="rounded-lg border border-[#C5D8CE] bg-[#E6EFEA] px-3 py-2.5 text-xs leading-relaxed text-[#234736]">
             Free delivery in GTA &amp; Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada
           </p>
 
           {promoApplied && (
-            <div className="mt-4 border border-[#2A2E35] px-3 py-3">
-              <p className="font-mono text-[9px] uppercase tracking-wider text-[#FAF9F6]/45">
+            <div className="mt-4 rounded-lg border border-[#E2DDD5] bg-[#FAF9F6] px-3 py-3">
+              <p className="font-mono text-[9px] uppercase tracking-wider text-[#5C615E]">
                 Delivery destination
               </p>
               <p className="mt-1 text-sm font-medium">{PROMO_CONFERENCE}</p>
@@ -602,17 +602,17 @@ export default function OrderForm() {
           )}
 
           {file && preflight.status === "loading" && (
-            <p className="mt-4 text-xs text-[#FAF9F6]/65" role="status">
+            <p className="mt-4 text-xs text-[#5C615E]" role="status">
               Checking embedded image resolution…
             </p>
           )}
           {preflight.status === "error" && (
-            <p className="mt-4 text-sm text-rose-300" role="alert">
+            <p className="mt-4 text-sm text-[#B42318]" role="alert">
               Resolution preflight could not complete: {preflight.error} Choose another PDF or PPTX to continue.
             </p>
           )}
           {preflightWarningCount > 0 && (
-            <div className="mt-4 border border-amber-400 bg-amber-50 p-4 text-amber-950" role="group">
+            <div className="mt-4 rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-950" role="group">
               <p className="font-semibold">
                 Print-resolution warning: {preflightWarningCount} low-resolution{" "}
                 {preflightWarningCount === 1 ? "image" : "images"} detected.
@@ -624,7 +624,7 @@ export default function OrderForm() {
                 <input
                   id="preflight-acknowledgment"
                   type="checkbox"
-                  className="mt-1 accent-ink"
+                  className="mt-1 accent-[#D95338]"
                   checked={preflightAcknowledged}
                   onChange={(event) => {
                     setPreflightAcknowledged(event.target.checked);
@@ -638,12 +638,12 @@ export default function OrderForm() {
             </div>
           )}
 
-          <div className="mt-5 space-y-3 border-y border-[#2A2E35] py-4 font-mono text-xs tabular-nums" aria-live="polite">
+          <div className="mt-5 space-y-3 border-y border-[#E2DDD5] py-4 font-mono text-xs tabular-nums" aria-live="polite">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="text-[#FAF9F6]/60">Price per poster</span>
+              <span className="text-[#5C615E]">Price per poster</span>
               <span className="text-right">
                 {promoApplied && (
-                  <del className="mr-2 text-[#FAF9F6]/45">
+                  <del className="mr-2 text-[#5C615E]">
                     {formatPrice(STANDARD_UNIT_PRICE_CENTS)}
                   </del>
                 )}
@@ -651,7 +651,7 @@ export default function OrderForm() {
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-4">
-              <span className="text-[#FAF9F6]/60">Delivery / Shipping</span>
+              <span className="text-[#5C615E]">Delivery / Shipping</span>
               <span className="text-right">
                 {promoApplied || deliveryDetails?.shippingCents === 0
                   ? "Free"
@@ -660,13 +660,13 @@ export default function OrderForm() {
                     : "Enter postal code"}
               </span>
             </div>
-            <div className="flex items-baseline justify-between gap-4 border-t border-[#2A2E35] pt-3">
-              <span className="text-[#FAF9F6]/75">
-                Order total <span className="text-[10px] text-[#FAF9F6]/45">× {priceQuantity}</span>
+            <div className="flex items-baseline justify-between gap-4 border-t border-[#E2DDD5] pt-3">
+              <span className="text-[#1F2421]">
+                Order total <span className="text-[10px] text-[#5C615E]">× {priceQuantity}</span>
               </span>
               <span className="text-right font-semibold">
                 {promoApplied && isValidQuantity && (
-                  <del className="mr-2 text-xs font-normal text-[#FAF9F6]/45">
+                  <del className="mr-2 text-xs font-normal text-[#5C615E]">
                     {formatPrice(baseTotalCents)}
                   </del>
                 )}
@@ -676,14 +676,14 @@ export default function OrderForm() {
               </span>
             </div>
             {!promoApplied && !deliveryDetails && (
-              <p className="pt-1 text-right font-sans text-[11px] leading-relaxed text-[#FAF9F6]/45">
+              <p className="pt-1 text-right font-sans text-[11px] leading-relaxed text-[#5C615E]">
                 Enter a valid Canadian postal code to calculate delivery and the final total.
               </p>
             )}
           </div>
 
           {error && (
-            <p className="mt-4 text-sm text-rose-300" role="alert">
+            <p className="mt-4 text-sm text-[#B42318]" role="alert">
               {error}
             </p>
           )}
@@ -704,7 +704,7 @@ export default function OrderForm() {
                 ? "Preparing secure checkout…"
                 : "Continue to payment"}
           </button>
-          <p className="mt-3 text-center font-mono text-[9px] uppercase tracking-wider text-[#FAF9F6]/40">
+          <p className="mt-3 text-center font-mono text-[9px] uppercase tracking-wider text-[#5C615E]">
             Secure payment via Stripe
           </p>
         </div>
