@@ -77,8 +77,8 @@ git push -u origin main
   sender, with `SMTP_FROM` set to the bare address (no display name).
   For cPanel email, use the outgoing server settings shown in **Connect Devices**.
 - These SMTP variables are separate from Supabase Auth's SMTP settings. They
-  send a confirmation after a paid `UWPsych389` order and order progress
-  notifications to customers.
+  send confirmation emails for legacy `UWPsych389` orders and order progress
+  notifications to customers. New uses of `UWPsych389` are disabled.
 
 ### Manage order progress
 - Apply `supabase/migrations/20261203000000_order_status_tracking.sql` to an

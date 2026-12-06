@@ -14,6 +14,7 @@ export default function ConferenceCodeManager() {
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingIds, setUpdatingIds] = useState(() => new Set());
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -22,6 +23,16 @@ export default function ConferenceCodeManager() {
     () => getConferencePledgeTier(Number(pledgedQuantity)),
     [pledgedQuantity]
   );
+  const sortedPromotions = useMemo(
+    () =>
+      [...promotions].sort(
+        (a, b) =>
+          Number(b.active) - Number(a.active) ||
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      ),
+    [promotions]
+  );
+  const activeCodeCount = promotions.filter((promotion) => promotion.active).length;
 
   useEffect(() => {
     let cancelled = false;
@@ -85,6 +96,8 @@ export default function ConferenceCodeManager() {
   }
 
   async function toggleActive(promotion) {
+    if (updatingIds.has(promotion.id)) return;
+    setUpdatingIds((current) => new Set(current).add(promotion.id));
     setMessage("");
     setMessageIsError(false);
     try {
@@ -105,6 +118,12 @@ export default function ConferenceCodeManager() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not update the conference code.");
       setMessageIsError(true);
+    } finally {
+      setUpdatingIds((current) => {
+        const next = new Set(current);
+        next.delete(promotion.id);
+        return next;
+      });
     }
   }
 
@@ -199,7 +218,14 @@ export default function ConferenceCodeManager() {
       </section>
 
       <section>
-        <h2 className="font-display text-xl font-semibold">Issued codes</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold">Current conference codes</h2>
+            <p className="mt-1 text-sm text-ink/60">
+              {activeCodeCount} active · {promotions.length} total tracked
+            </p>
+          </div>
+        </div>
         {loading ? (
           <p className="mt-3 text-sm text-ink/60" role="status">Loading conference codes…</p>
         ) : promotions.length === 0 ? (
@@ -208,21 +234,44 @@ export default function ConferenceCodeManager() {
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            {promotions.map((promotion) => (
+            {sortedPromotions.map((promotion) => (
               <article key={promotion.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#E2DDD5] bg-white p-4 shadow-sm">
                 <div>
-                  <p className="font-mono text-sm font-semibold tracking-wider">{promotion.code}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-sm font-semibold tracking-wider">{promotion.code}</p>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
+                        promotion.active
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-stone-200 bg-stone-100 text-stone-600"
+                      }`}
+                    >
+                      {promotion.active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
                   <p className="mt-1 text-sm">{promotion.conference_name}</p>
                   <p className="mt-1 text-xs text-ink/55">
                     {promotion.pledged_quantity} pledged · {formatCAD(promotion.unit_price_cents)} each
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink/45">
+                    Created{" "}
+                    {new Date(promotion.created_at).toLocaleDateString("en-CA", {
+                      timeZone: "America/Toronto",
+                    })}
                   </p>
                 </div>
                 <button
                   type="button"
                   className={promotion.active ? "proof-control" : "proof-control proof-control--active"}
+                  disabled={updatingIds.has(promotion.id)}
+                  aria-label={`${promotion.active ? "Deactivate" : "Reactivate"} conference code ${promotion.code}`}
                   onClick={() => toggleActive(promotion)}
                 >
-                  {promotion.active ? "Deactivate" : "Reactivate"}
+                  {updatingIds.has(promotion.id)
+                    ? "Updating…"
+                    : promotion.active
+                      ? "Deactivate now"
+                      : "Reactivate"}
                 </button>
               </article>
             ))}

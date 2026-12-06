@@ -44,7 +44,8 @@ export default async function ConferenceCodesPage() {
       </h1>
       <p className="mb-8 max-w-2xl text-sm text-ink/60">
         Create private codes for conferences that have confirmed a poster pledge. Each code applies the
-        matching per-poster rate to attendee orders and can be deactivated at any time.
+        matching per-poster rate to attendee orders. Track active and inactive codes below and deactivate
+        or reactivate any organizer code immediately.
       </p>
       <ConferenceCodeManager />
     </div>

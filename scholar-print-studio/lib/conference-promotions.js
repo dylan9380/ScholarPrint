@@ -9,13 +9,14 @@ export async function getConferencePromo(admin, value, { includeInactive = false
   const code = value.trim().toUpperCase();
 
   if (code === PROMO_CODE.toUpperCase()) {
+    if (!includeInactive) return null;
     return {
       code: PROMO_CODE,
       conferenceName: PROMO_CONFERENCE,
       pledgedQuantity: null,
       unitPriceCents: PROMO_UNIT_PRICE_CENTS,
       pickupOnly: true,
-      active: true,
+      active: false,
     };
   }
 
