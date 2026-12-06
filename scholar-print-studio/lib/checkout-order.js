@@ -1,11 +1,9 @@
-import { getDeliveryDetails } from "@/lib/delivery";
 import {
-  PROMO_CODE,
-  PROMO_CONFERENCE,
-  PROMO_UNIT_PRICE_CENTS,
-  STANDARD_UNIT_PRICE_CENTS,
-  isPromoCode,
-} from "@/lib/checkout-pricing";
+  getDeliveryDetails,
+  normalizeCanadianPostalCode,
+} from "@/lib/delivery";
+import { getConferencePromo } from "@/lib/conference-promotions";
+import { STANDARD_UNIT_PRICE_CENTS } from "@/lib/checkout-pricing";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NOTE_CHUNK_SIZE = 400;
@@ -19,7 +17,7 @@ export function createCheckoutMetadata({
   promoCode,
   conference,
   deliveryDetails,
-  deliveryAddress,
+  deliveryPostalCode,
   notes,
   preflightWarningCount = 0,
   preflightAcknowledged = false,
@@ -36,12 +34,7 @@ export function createCheckoutMetadata({
     conference: conference || "",
     delivery_method: deliveryDetails.deliveryMethod,
     shipping_cost_cents: String(deliveryDetails.shippingCents),
-    delivery_address_line1: deliveryAddress?.line1 || "",
-    delivery_address_line2: deliveryAddress?.line2 || "",
-    delivery_city: deliveryAddress?.city || "",
-    delivery_region: deliveryAddress?.region || "",
-    delivery_postal_code: deliveryAddress?.postalCode || "",
-    delivery_country: deliveryAddress?.country || "",
+    delivery_postal_code: deliveryPostalCode || "",
     preflight_warning_count: String(preflightWarningCount),
     preflight_acknowledged: String(preflightAcknowledged),
     file_path: filePath,
@@ -159,47 +152,27 @@ export async function createPaidOrderFromCheckoutSession(
   }
 
   const promoCodeValue = metadata.promo_code || "";
-  const promoCode = promoCodeValue
-    ? isPromoCode(promoCodeValue)
-      ? PROMO_CODE
-      : null
+  const promo = promoCodeValue
+    ? await getConferencePromo(admin, promoCodeValue, { includeInactive: true })
     : null;
-  if (promoCodeValue && !promoCode) {
+  if (promoCodeValue && !promo) {
     throw new Error("The checkout promotion is invalid.");
   }
-
-  const conference = promoCode ? PROMO_CONFERENCE : null;
+  const promoCode = promo?.code ?? null;
+  const conference = promo?.conferenceName ?? null;
   if ((metadata.conference || "") !== (conference || "")) {
     throw new Error("The checkout conference does not match the order.");
   }
 
-  const deliveryAddress = {
-    line1: metadata.delivery_address_line1 || null,
-    line2: metadata.delivery_address_line2 || null,
-    city: metadata.delivery_city || null,
-    region: metadata.delivery_region || null,
-    postalCode: metadata.delivery_postal_code || null,
-    country: metadata.delivery_country || null,
-  };
-  const deliveryDetails = promoCode
+  const pickupOnly = promo?.pickupOnly === true;
+  const estimatedPostalCode = metadata.delivery_postal_code || "";
+  const deliveryDetails = pickupOnly
     ? { deliveryMethod: "conference", shippingCents: 0 }
-    : getDeliveryDetails(deliveryAddress.postalCode || "");
+    : getDeliveryDetails(estimatedPostalCode);
 
   if (!deliveryDetails) {
     throw new Error("The checkout delivery postal code is invalid.");
   }
-  if (!promoCode) {
-    if (
-      !deliveryAddress.line1 ||
-      !deliveryAddress.city ||
-      !deliveryAddress.region ||
-      !deliveryAddress.country ||
-      deliveryAddress.country.toUpperCase() !== "CANADA"
-    ) {
-      throw new Error("The checkout delivery address is incomplete.");
-    }
-  }
-
   const metadataShippingCents = Number(metadata.shipping_cost_cents);
   if (
     metadata.delivery_method !== deliveryDetails.deliveryMethod ||
@@ -209,9 +182,7 @@ export async function createPaidOrderFromCheckoutSession(
     throw new Error("The checkout delivery amount does not match the order.");
   }
 
-  const unitPriceCents = promoCode
-    ? PROMO_UNIT_PRICE_CENTS
-    : STANDARD_UNIT_PRICE_CENTS;
+  const unitPriceCents = promo?.unitPriceCents ?? STANDARD_UNIT_PRICE_CENTS;
   const priceCents = unitPriceCents * quantity;
   if (session.amount_total !== priceCents + deliveryDetails.shippingCents) {
     throw new Error("The checkout amount does not match the order.");
@@ -222,15 +193,42 @@ export async function createPaidOrderFromCheckoutSession(
     throw new Error("The checkout file reference is missing.");
   }
 
-  const checkoutAddress =
-    session.collected_information?.shipping_details?.address ??
-    session.shipping_details?.address;
-  const checkoutPostalCode = checkoutAddress?.postal_code;
+  const checkoutShippingDetails =
+    session.collected_information?.shipping_details ?? session.shipping_details;
+  const checkoutAddress = checkoutShippingDetails?.address;
+  const deliveryAddress = pickupOnly
+    ? {
+        line1: null,
+        line2: null,
+        city: null,
+        region: null,
+        postalCode: null,
+        country: null,
+      }
+    : {
+        line1: checkoutAddress?.line1 || null,
+        line2: checkoutAddress?.line2 || null,
+        city: checkoutAddress?.city || null,
+        region: checkoutAddress?.state || null,
+        postalCode: checkoutAddress?.postal_code || null,
+        country: checkoutAddress?.country === "CA" ? "Canada" : null,
+      };
+
+  if (
+    !pickupOnly &&
+    (!deliveryAddress.line1 ||
+      !deliveryAddress.city ||
+      !deliveryAddress.region ||
+      !deliveryAddress.postalCode ||
+      !deliveryAddress.country)
+  ) {
+    throw new Error("Stripe did not return a complete Canadian delivery address.");
+  }
+
   const addressNeedsReview =
-    !promoCode &&
-    (typeof checkoutPostalCode !== "string" ||
-      checkoutPostalCode.toUpperCase().replace(/\s/g, "") !==
-        deliveryAddress.postalCode.toUpperCase().replace(/\s/g, ""));
+    !pickupOnly &&
+    normalizeCanadianPostalCode(deliveryAddress.postalCode) !==
+      normalizeCanadianPostalCode(estimatedPostalCode);
 
   const order = {
     id: orderId,

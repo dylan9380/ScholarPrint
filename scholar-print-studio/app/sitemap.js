@@ -10,10 +10,22 @@ export default function sitemap() {
       priority: 1,
     },
     {
-      url: new URL("/order/new", siteUrl).toString(),
+      url: new URL("/order", siteUrl).toString(),
       lastModified,
       changeFrequency: "monthly",
       priority: 0.8,
+    },
+    {
+      url: new URL("/faq", siteUrl).toString(),
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
+      url: new URL("/contact", siteUrl).toString(),
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.5,
     },
   ];
 }

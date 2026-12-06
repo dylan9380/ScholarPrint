@@ -4,15 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
 import { getDeliveryDetails } from "@/lib/delivery";
+import { getConferencePromo } from "@/lib/conference-promotions";
 import { isValidStripeCheckoutUrl } from "@/lib/stripe/checkout-url";
 import { createCheckoutMetadata } from "@/lib/checkout-order";
-import {
-  PROMO_CONFERENCE,
-  PROMO_CODE,
-  PROMO_UNIT_PRICE_CENTS,
-  STANDARD_UNIT_PRICE_CENTS,
-  isPromoCode,
-} from "@/lib/checkout-pricing";
+import { STANDARD_UNIT_PRICE_CENTS } from "@/lib/checkout-pricing";
 
 function errorResponse(message, status) {
   return NextResponse.json({ error: message }, { status });
@@ -29,41 +24,17 @@ async function removePendingUpload(admin, path) {
   }
 }
 
-function parseDeliveryAddress(formData, promoOrder) {
-  if (promoOrder) return { address: null };
-
-  const fields = [
-    ["deliveryAddressLine1", "line1", 200],
-    ["deliveryAddressLine2", "line2", 100],
-    ["deliveryCity", "city", 100],
-    ["deliveryRegion", "region", 100],
-    ["deliveryPostalCode", "postalCode", 20],
-    ["deliveryCountry", "country", 100],
-  ];
-  const address = {};
-
-  for (const [formKey, addressKey, maxLength] of fields) {
-    const entry = formData.get(formKey);
-    if (entry !== null && typeof entry !== "string") {
-      return { error: "Enter a valid delivery address." };
-    }
-
-    const value = typeof entry === "string" ? entry.trim() : "";
-    if (value.length > maxLength) {
-      return { error: `The delivery address field ${addressKey} is too long.` };
-    }
-    address[addressKey] = value || null;
+function parseDeliveryPostalCode(formData, pickupOnly) {
+  if (pickupOnly) return { postalCode: null };
+  const entry = formData.get("deliveryPostalCode");
+  if (entry !== null && typeof entry !== "string") {
+    return { error: "Enter a valid Canadian postal code." };
   }
-
-  const requiredFields = ["line1", "city", "region", "postalCode", "country"];
-  if (requiredFields.some((field) => !address[field])) {
-    return { error: "Enter the complete delivery address for this order." };
+  const postalCode = typeof entry === "string" ? entry.trim() : "";
+  if (!postalCode || postalCode.length > 20) {
+    return { error: "Enter a valid Canadian postal code to estimate delivery." };
   }
-  if (address.country.toUpperCase() !== "CANADA") {
-    return { error: "Delivery is currently available to Canadian addresses only." };
-  }
-
-  return { address };
+  return { postalCode };
 }
 
 export async function POST(request) {
@@ -100,20 +71,27 @@ export async function POST(request) {
   }
 
   const rawPromoCode = String(formData.get("promoCode") ?? "").trim();
-  const promoCode = rawPromoCode && isPromoCode(rawPromoCode) ? PROMO_CODE : null;
-  if (rawPromoCode && !promoCode) {
-    return errorResponse("That promo code is not valid.", 400);
+  let promo = null;
+  if (rawPromoCode) {
+    try {
+      promo = await getConferencePromo(admin, rawPromoCode);
+    } catch (promoError) {
+      return errorResponse(
+        promoError instanceof Error ? promoError.message : "Could not validate the conference code.",
+        503
+      );
+    }
+    if (!promo) return errorResponse("That conference code is not valid or is no longer active.", 400);
   }
 
-  const conference = promoCode ? PROMO_CONFERENCE : null;
-  const { address: deliveryAddress, error: addressError } = parseDeliveryAddress(
-    formData,
-    Boolean(promoCode)
-  );
-  if (addressError) return errorResponse(addressError, 400);
-  const deliveryDetails = promoCode
+  const promoCode = promo?.code ?? null;
+  const conference = promo?.conferenceName ?? null;
+  const { postalCode: deliveryPostalCode, error: postalCodeError } =
+    parseDeliveryPostalCode(formData, promo?.pickupOnly === true);
+  if (postalCodeError) return errorResponse(postalCodeError, 400);
+  const deliveryDetails = promo?.pickupOnly
     ? { deliveryMethod: "conference", shippingCents: 0 }
-    : getDeliveryDetails(deliveryAddress.postalCode);
+    : getDeliveryDetails(deliveryPostalCode);
   if (!deliveryDetails) {
     return errorResponse("Enter a valid Canadian postal code to calculate delivery.", 400);
   }
@@ -121,8 +99,23 @@ export async function POST(request) {
   const titleEntry = formData.get("title");
   const customerNameEntry = formData.get("customerName");
   const title = typeof titleEntry === "string" ? titleEntry.trim().slice(0, 200) : "";
-  const customerName =
+  const submittedCustomerName =
     typeof customerNameEntry === "string" ? customerNameEntry.trim().slice(0, 120) : "";
+  let accountName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name.trim().slice(0, 120)
+      : "";
+  if (!accountName) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileError) return errorResponse(profileError.message, 500);
+    accountName =
+      typeof profile?.full_name === "string" ? profile.full_name.trim().slice(0, 120) : "";
+  }
+  const customerName = accountName || submittedCustomerName;
   if (!customerName) return errorResponse("Enter the customer name for this order.", 400);
   if (!title) return errorResponse("Enter a poster title for this order.", 400);
 
@@ -169,7 +162,7 @@ export async function POST(request) {
     .replace(/[\\/?#\x00-\x1f]/g, "_")
     .slice(0, 180) || "poster"}.${extension}`;
   const filePath = `${user.id}/${orderId}/${safeFilename}`;
-  const unitPriceCents = promoCode ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS;
+  const unitPriceCents = promo?.unitPriceCents ?? STANDARD_UNIT_PRICE_CENTS;
   const { error: uploadError } = await admin.storage
     .from("poster-files")
     .upload(filePath, file, { contentType: file.type || undefined });
@@ -187,7 +180,7 @@ export async function POST(request) {
     promoCode,
     conference,
     deliveryDetails,
-    deliveryAddress,
+    deliveryPostalCode,
     notes,
     preflightWarningCount,
     preflightAcknowledged,
@@ -217,7 +210,7 @@ export async function POST(request) {
         client_reference_id: orderId,
         customer_email: user.email || undefined,
         metadata,
-        ...(!promoCode && {
+        ...(!promo?.pickupOnly && {
           shipping_address_collection: { allowed_countries: ["CA"] },
           shipping_options: [
             {

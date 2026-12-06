@@ -8,7 +8,9 @@ dashboard. Built with Next.js + Supabase (auth, database, file storage).
 
 - `/` — marketing homepage
 - `/signup`, `/login` — customer accounts
-- `/order/new` — order form + poster file upload
+- `/order` — dedicated order form + poster file upload (also available on `/`)
+- `/faq` — academic and conference poster printing FAQs
+- `/contact` — order support, conference pricing, and onsite printing inquiries
 - `/dashboard` — a logged-in customer's own orders and their status
 - `supabase/schema.sql` — the database tables, security rules, and storage
   bucket, meant to be run once in Supabase
@@ -114,3 +116,11 @@ Sign up on the live site once with your own email, then in the Supabase
 update public.profiles set is_admin = true where email = 'you@example.com';
 ```
 This enables the admin-only order management page at `/admin/orders`.
+
+### Conference and class pricing
+- Apply `supabase/migrations/20261205143000_conference_promo_codes.sql` to
+  existing databases before using conference codes. Fresh databases created
+  from `supabase/schema.sql` already include the conference promotion table.
+- From **My Orders**, open **Conference codes** to create and manage private
+  attendee codes using the pledged-volume tiers. Student pricing for class
+  conferences and onsite printing are available by request through `/contact`.

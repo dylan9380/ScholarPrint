@@ -36,7 +36,7 @@ export async function sendOrderStatusUpdateEmail({
                 CURRENT ORDER STATUS
               </td>
               <td align="right" style="padding:0 0 14px;">
-                <span style="display:inline-block;padding:6px 10px;background-color:#F9E8E3;color:#8B3320;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;">
+                <span style="display:inline-block;padding:6px 10px;background-color:#FFF0E8;color:#8A2E00;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;">
                   ${safeStatus}
                 </span>
               </td>

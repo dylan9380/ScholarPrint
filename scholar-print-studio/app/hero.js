@@ -78,14 +78,17 @@ export default function LandingHero() {
   return (
     <section
       ref={sectionRef}
-      className="hero-shell relative isolate overflow-hidden border-b border-[#121212]/15 bg-[#F7F6F2] text-[#121212]"
+      className="hero-shell relative isolate overflow-hidden border-b border-[#E2DDD5] bg-[#FAF9F6] text-[#1F2421]"
     >
       <div className="hero-dot-grid absolute inset-0" aria-hidden="true" />
       <div className="hero-grain absolute inset-0" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex min-h-[calc(100svh-68px)] max-w-[1440px] flex-col px-5 pb-7 pt-6 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#121212]/20 pb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] sm:text-xs">
-          <span>600 DPI // 36&quot; ROLL // BUILT FOR YOUR PRESENTATION</span>
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#DDD8CF] pb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] sm:text-xs">
+          <span className="text-[#5C615E]">
+            600 DPI <span aria-hidden="true">//</span> 36&quot; roll{" "}
+            <span aria-hidden="true">//</span> Built for your presentation
+          </span>
           <span className="ml-auto inline-flex items-center gap-2 text-[#FF4D00]">
             <Image
               src="/canada-maple-leaf.svg"
@@ -99,32 +102,29 @@ export default function LandingHero() {
           </span>
         </div>
 
-        <div className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-[0.84fr_1.16fr] lg:gap-10">
+        <div className="grid flex-1 items-center gap-8 py-5 lg:grid-cols-[0.84fr_1.16fr] lg:gap-10 lg:py-6">
           <div className="relative z-20 max-w-2xl">
             <p className="mb-5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FF4D00]">
               Academic poster printing, on demand
             </p>
-            <h1 className="font-display text-[clamp(3.25rem,6.8vw,7.5rem)] font-bold leading-[0.86] tracking-[-0.065em]">
+            <h1 className="font-display text-[clamp(3.25rem,6.8vw,7.5rem)] font-semibold leading-[0.9] tracking-[-0.055em]">
               Quality
               <br />
               posters for
               <br />
               <span className="text-[#FF4D00]">quality research.</span>
             </h1>
-            <p className="mt-7 max-w-md text-base leading-relaxed text-[#121212]/70 sm:text-lg">
+            <p className="mt-7 max-w-md text-base leading-relaxed text-[#5C615E] sm:text-lg">
               Sharp, large-format conference posters without the print-shop runaround.
               Upload your work, check the proof, and get ready to present.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-5">
               <Link
-                href="/order/new"
-                className="inline-flex items-center gap-4 border border-[#FF4D00] bg-[#FF4D00] px-5 py-3 font-display text-sm font-bold text-[#121212] transition-colors hover:bg-transparent"
+                href="/order"
+                className="inline-flex items-center gap-4 rounded-lg border border-[#FF4D00] bg-[#FF4D00] px-5 py-3 font-display text-sm font-semibold text-[#121212] shadow-sm transition-colors hover:border-[#E54400] hover:bg-[#E54400]"
               >
                 Start an order <span aria-hidden="true">↗</span>
               </Link>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#121212]/55">
-                PDF + PPTX accepted
-              </span>
             </div>
           </div>
 
@@ -134,13 +134,13 @@ export default function LandingHero() {
             onPointerEnter={() => setLoupeActive(true)}
             onPointerLeave={() => setLoupeActive(false)}
           >
-            <div className="absolute left-[8%] right-[8%] top-[12%] z-20 h-4 bg-[#121212]">
-              <div className="absolute left-1/2 top-1/2 h-7 w-24 -translate-x-1/2 -translate-y-1/2 border-x border-[#F7F6F2]/40 bg-[#FF4D00]" />
+            <div className="absolute left-[8%] right-[8%] top-[12%] z-20 h-4 bg-[#1F2421]">
+              <div className="absolute left-1/2 top-1/2 h-7 w-24 -translate-x-1/2 -translate-y-1/2 border-x border-[#FAF9F6]/50 bg-[#FF4D00]" />
             </div>
 
             <div
               ref={posterRef}
-              className="hero-poster-sheet absolute left-[14%] top-[calc(12%+16px)] z-10 h-[77%] w-[72%] border border-[#121212]/25 bg-white p-[5%] shadow-[12px_14px_0_rgba(18,18,18,0.12)]"
+              className="hero-poster-sheet absolute left-[14%] top-[calc(12%+16px)] z-10 h-[77%] w-[72%] border border-[#DDD8CF] bg-white p-[5%] shadow-[0_16px_36px_rgba(31,36,33,0.12)]"
             >
               <div className="grid h-full min-h-0 grid-cols-[1.35fr_0.85fr] gap-[5%]">
                 <svg

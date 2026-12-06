@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getDeliveryDetails } from "@/lib/delivery";
-import {
-  PROMO_CONFERENCE,
-  PROMO_UNIT_PRICE_CENTS,
-  STANDARD_UNIT_PRICE_CENTS,
-  isPromoCode,
-} from "@/lib/checkout-pricing";
+import { STANDARD_UNIT_PRICE_CENTS } from "@/lib/checkout-pricing";
 import { formatCAD } from "@/lib/format-currency";
 import { isValidStripeCheckoutUrl } from "@/lib/stripe/checkout-url";
 import AuthModal from "./auth-modal";
@@ -24,14 +19,7 @@ export default function OrderForm() {
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  const [deliveryAddress, setDeliveryAddress] = useState({
-    line1: "",
-    line2: "",
-    city: "",
-    region: "",
-    postalCode: "",
-    country: "Canada",
-  });
+  const [postalCode, setPostalCode] = useState("");
   const [file, setFile] = useState(null);
   const [preflight, setPreflight] = useState({
     status: "idle",
@@ -41,28 +29,77 @@ export default function OrderForm() {
   const [preflightAcknowledged, setPreflightAcknowledged] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [promoTouched, setPromoTouched] = useState(false);
+  const [promoValidation, setPromoValidation] = useState({
+    code: "",
+    status: "idle",
+    details: null,
+    error: "",
+  });
+  const promoValidationRequest = useRef(0);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(null);
-  const promoApplied = isPromoCode(promoCode);
-  const isCanadianAddress = deliveryAddress.country.trim().toUpperCase() === "CANADA";
-  const deliveryDetails =
-    !promoApplied && isCanadianAddress
-      ? getDeliveryDetails(deliveryAddress.postalCode)
+  const [accountNameAvailable, setAccountNameAvailable] = useState(false);
+  const normalizedPromoCode = promoCode.trim().toUpperCase();
+  const promoDetails =
+    promoValidation.status === "valid" &&
+    promoValidation.code === normalizedPromoCode
+      ? promoValidation.details
       : null;
+  const promoApplied = Boolean(promoDetails);
+  const pickupOnlyPromo = promoDetails?.pickupOnly === true;
+  const deliveryDetails = pickupOnlyPromo
+    ? {
+        isLocal: false,
+        deliveryMethod: "conference",
+        shippingCents: 0,
+        label: `Conference pickup · ${promoDetails.conferenceName}`,
+        estimatedWindow: "",
+      }
+    : getDeliveryDetails(postalCode);
   const isValidQuantity = Number.isInteger(quantity) && quantity >= 1 && quantity <= 20;
   const priceQuantity = isValidQuantity ? quantity : 0;
   const baseTotalCents = STANDARD_UNIT_PRICE_CENTS * priceQuantity;
-  const itemTotalCents =
-    (promoApplied ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS) * priceQuantity;
-  const shippingCents = promoApplied ? 0 : deliveryDetails?.shippingCents ?? 0;
+  const unitPriceCents = promoDetails?.unitPriceCents ?? STANDARD_UNIT_PRICE_CENTS;
+  const itemTotalCents = unitPriceCents * priceQuantity;
+  const shippingCents = pickupOnlyPromo ? 0 : deliveryDetails?.shippingCents ?? 0;
   const totalCents = itemTotalCents + shippingCents;
   const preflightWarningCount = preflight.warnings.length;
   const isPreflightPending = Boolean(file) && preflight.status !== "ready";
 
   useEffect(() => {
     let cancelled = false;
+
+    async function setNameFromAccount(user) {
+      if (!user) {
+        if (!cancelled) {
+          setCustomerName("");
+          setAccountNameAvailable(false);
+        }
+        return;
+      }
+
+      let fullName =
+        typeof user.user_metadata?.full_name === "string"
+          ? user.user_metadata.full_name.trim()
+          : "";
+      if (!fullName) {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+        fullName =
+          typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
+      }
+
+      if (!cancelled) {
+        setCustomerName(fullName);
+        setAccountNameAvailable(Boolean(fullName));
+      }
+    }
 
     supabase.auth.getUser().then(({ data, error: userError }) => {
       if (cancelled) return;
@@ -73,10 +110,7 @@ export default function OrderForm() {
 
       const user = data.user;
       setIsSignedIn(Boolean(user));
-      const fullName = user?.user_metadata?.full_name;
-      if (typeof fullName === "string" && fullName.trim()) {
-        setCustomerName((currentName) => currentName || fullName.trim());
-      }
+      return setNameFromAccount(user);
     }).catch((userError) => {
       if (!cancelled) {
         setError(userError instanceof Error ? userError.message : "Could not load your account details.");
@@ -86,10 +120,11 @@ export default function OrderForm() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
       setIsSignedIn(Boolean(user));
-      const fullName = user?.user_metadata?.full_name;
-      if (typeof fullName === "string" && fullName.trim()) {
-        setCustomerName((currentName) => currentName || fullName.trim());
-      }
+      setNameFromAccount(user).catch((userError) => {
+        if (!cancelled) {
+          setError(userError instanceof Error ? userError.message : "Could not load your account details.");
+        }
+      });
     });
 
     return () => {
@@ -98,6 +133,53 @@ export default function OrderForm() {
     };
   }, [supabase]);
 
+  async function validatePromoCode(code) {
+    const normalizedCode = code.trim().toUpperCase();
+    if (!normalizedCode) return null;
+
+    const requestId = promoValidationRequest.current + 1;
+    promoValidationRequest.current = requestId;
+    setPromoValidation({
+      code: normalizedCode,
+      status: "checking",
+      details: null,
+      error: "",
+    });
+
+    try {
+      const response = await fetch("/api/conference-promos/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: normalizedCode }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "That conference code is not valid.");
+      if (requestId !== promoValidationRequest.current) return null;
+
+      setPromoValidation({
+        code: normalizedCode,
+        status: "valid",
+        details: result.promo,
+        error: "",
+      });
+      setError("");
+      return result.promo;
+    } catch (validationError) {
+      const message = validationError instanceof Error
+        ? validationError.message
+        : "Could not validate the conference code.";
+      if (requestId === promoValidationRequest.current) {
+        setPromoValidation({
+          code: normalizedCode,
+          status: "invalid",
+          details: null,
+          error: message,
+        });
+      }
+      return null;
+    }
+  }
+
   async function startCheckout() {
     if (!isValidQuantity) {
       setError("Choose between 1 and 20 copies.");
@@ -105,21 +187,60 @@ export default function OrderForm() {
       return;
     }
 
-    const requiredAddressFields = [
-      { id: "delivery-address-line1", value: deliveryAddress.line1 },
-      { id: "delivery-address-city", value: deliveryAddress.city },
-      { id: "delivery-address-region", value: deliveryAddress.region },
-      { id: "delivery-address-postal-code", value: deliveryAddress.postalCode },
-      { id: "delivery-address-country", value: deliveryAddress.country },
-    ];
-    const missingAddressField = !promoApplied
-      ? requiredAddressFields.find((field) => !field.value.trim())
-      : null;
+    let promoForCheckout = promoDetails;
+    if (promoCode.trim() && !promoForCheckout) {
+      promoForCheckout = await validatePromoCode(promoCode);
+      if (!promoForCheckout) {
+        setError("That conference code is not recognized or is no longer active.");
+        document.getElementById("promo-code")?.focus();
+        return;
+      }
+    }
+
+    const pickupOnlyForCheckout = promoForCheckout?.pickupOnly === true;
+    const checkoutDeliveryDetails = pickupOnlyForCheckout
+      ? { deliveryMethod: "conference", shippingCents: 0 }
+      : getDeliveryDetails(postalCode);
+    let customerNameForCheckout = customerName.trim();
+    if (!customerNameForCheckout) {
+      const {
+        data: { user },
+        error: accountError,
+      } = await supabase.auth.getUser();
+      if (accountError && accountError.name !== "AuthSessionMissingError") {
+        setError(accountError.message);
+        return;
+      }
+
+      if (user) {
+        customerNameForCheckout =
+          typeof user.user_metadata?.full_name === "string"
+            ? user.user_metadata.full_name.trim()
+            : "";
+        if (!customerNameForCheckout) {
+          const { data: profile, error: profileError } = await supabase
+            .from("profiles")
+            .select("full_name")
+            .eq("id", user.id)
+            .maybeSingle();
+          if (profileError) {
+            setError(profileError.message);
+            return;
+          }
+          customerNameForCheckout =
+            typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
+        }
+        if (customerNameForCheckout) {
+          setCustomerName(customerNameForCheckout);
+          setAccountNameAvailable(true);
+        }
+      }
+    }
     const requiredField =
-      (!customerName.trim() && document.getElementById("customer-name")) ||
+      (!customerNameForCheckout && document.getElementById("customer-name")) ||
       (!title.trim() && document.getElementById("poster-title")) ||
       ((!file || file.size === 0) && document.getElementById("poster-file")) ||
-      (missingAddressField && document.getElementById(missingAddressField.id));
+      (!pickupOnlyForCheckout && !postalCode.trim() && document.getElementById("delivery-postal-code"));
 
     if (requiredField) {
       setError(
@@ -129,7 +250,7 @@ export default function OrderForm() {
             ? "Enter a poster title before checkout."
             : requiredField.id === "poster-file"
               ? "Upload the print-ready PDF or PPTX file before checkout."
-              : "Complete the delivery address before checkout."
+              : "Enter a postal code to estimate delivery."
       );
       requiredField.focus();
       return;
@@ -150,38 +271,27 @@ export default function OrderForm() {
       return;
     }
 
-    if (!promoApplied && !isCanadianAddress) {
-      setError("Delivery is currently available to Canadian addresses only.");
-      document.getElementById("delivery-address-country").focus();
-      return;
-    }
-
-    if (!promoApplied && !deliveryDetails) {
+    if (!pickupOnlyForCheckout && !checkoutDeliveryDetails) {
       setError("Enter a valid Canadian postal code to calculate delivery.");
-      document.getElementById("delivery-address-postal-code").focus();
+      document.getElementById("delivery-postal-code").focus();
       return;
     }
 
     setStatus("saving");
 
     const formData = new FormData();
-    formData.set("customerName", customerName.trim());
+    formData.set("customerName", customerNameForCheckout);
     formData.set("title", title.trim());
     formData.set("quantity", String(quantity));
     formData.set("notes", notes);
-    formData.set("promoCode", promoCode.trim());
+    formData.set("promoCode", promoForCheckout?.code || "");
     formData.set("preflightWarningCount", String(preflightWarningCount));
     formData.set(
       "preflightAcknowledged",
       String(preflightWarningCount > 0 && preflightAcknowledged)
     );
-    if (!promoApplied) {
-      formData.set("deliveryAddressLine1", deliveryAddress.line1.trim());
-      formData.set("deliveryAddressLine2", deliveryAddress.line2.trim());
-      formData.set("deliveryCity", deliveryAddress.city.trim());
-      formData.set("deliveryRegion", deliveryAddress.region.trim());
-      formData.set("deliveryPostalCode", deliveryAddress.postalCode.trim());
-      formData.set("deliveryCountry", deliveryAddress.country.trim());
+    if (!pickupOnlyForCheckout) {
+      formData.set("deliveryPostalCode", postalCode.trim());
     }
     if (file) formData.set("file", file);
 
@@ -282,6 +392,7 @@ export default function OrderForm() {
       noValidate
     >
       <div className="space-y-7 lg:col-span-7">
+      {!(isSignedIn && accountNameAvailable) && (
       <div>
         <label htmlFor="customer-name" className="field-label">Your full name</label>
         <input
@@ -294,6 +405,7 @@ export default function OrderForm() {
           required
         />
       </div>
+      )}
 
       <div>
         <label htmlFor="poster-title" className="field-label">Poster title</label>
@@ -308,7 +420,7 @@ export default function OrderForm() {
         />
       </div>
 
-      <div className="rounded-xl border border-[#DDD8CF] border-l-4 border-l-[#D95338] bg-white p-4 shadow-sm sm:p-5">
+      <div className="rounded-xl border border-[#DDD8CF] border-l-4 border-l-[#FF4D00] bg-white p-4 shadow-sm sm:p-5">
         <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5C615E]">
           Press specification
         </p>
@@ -358,130 +470,79 @@ export default function OrderForm() {
             onChange={(e) => {
               setPromoCode(e.target.value);
               setPromoTouched(false);
+              promoValidationRequest.current += 1;
+              setPromoValidation({ code: "", status: "idle", details: null, error: "" });
+              setError("");
             }}
-            onBlur={() => setPromoTouched(true)}
+            onBlur={() => {
+              setPromoTouched(true);
+              if (promoCode.trim()) validatePromoCode(promoCode);
+            }}
             placeholder="Enter discount code"
             autoCapitalize="none"
           />
         </div>
-        <p className="text-xs text-ink/60 mt-2">
+        <p className="mt-2 text-xs text-ink/60" aria-live="polite">
           {promoApplied
-            ? `Discount applied. Delivery is fixed to ${PROMO_CONFERENCE}; no address or delivery fee is needed.`
-            : promoTouched && promoCode.trim()
-              ? "That code isn’t recognized. Check it or remove it to continue."
+            ? `Conference pricing applied: ${formatPrice(promoDetails.unitPriceCents)} per poster for ${promoDetails.conferenceName}${promoDetails.pickupOnly ? " · conference pickup" : ""}.`
+            : promoValidation.status === "checking" && promoValidation.code === normalizedPromoCode
+              ? "Checking conference code…"
+              : promoTouched && normalizedPromoCode
+                ? promoValidation.error || "That code isn’t recognized. Check it or remove it to continue."
               : "Have a discount code? Enter it here."}
         </p>
       </div>
 
       {!promoApplied && (
         <fieldset className="rounded-lg border border-[#E2DDD5] bg-white/50 p-4">
-          <legend className="field-label px-1">Delivery address</legend>
+          <legend className="field-label px-1">Delivery estimate</legend>
           <p className="mb-4 text-sm text-ink/60">
-            Delivery pricing is based on your Canadian postal code.
+            Add your postal code to estimate delivery. Stripe securely collects your full address at checkout.
           </p>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="delivery-address-line1" className="field-label">Street address</label>
-              <input
-                id="delivery-address-line1"
-                className="field-input"
-                value={deliveryAddress.line1}
-                onChange={(event) => setDeliveryAddress({ ...deliveryAddress, line1: event.target.value })}
-                autoComplete="address-line1"
-                maxLength={200}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="delivery-address-line2" className="field-label">
-                Apartment, unit, or suite <span className="normal-case tracking-normal">(optional)</span>
-              </label>
-              <input
-                id="delivery-address-line2"
-                className="field-input"
-                value={deliveryAddress.line2}
-                onChange={(event) => setDeliveryAddress({ ...deliveryAddress, line2: event.target.value })}
-                autoComplete="address-line2"
-                maxLength={100}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="delivery-address-city" className="field-label">City</label>
-                <input
-                  id="delivery-address-city"
-                  className="field-input"
-                  value={deliveryAddress.city}
-                  onChange={(event) => setDeliveryAddress({ ...deliveryAddress, city: event.target.value })}
-                  autoComplete="address-level2"
-                  maxLength={100}
-                  required
-                />
-              </div>
-              <div>
-                <label htmlFor="delivery-address-region" className="field-label">Province / state</label>
-                <input
-                  id="delivery-address-region"
-                  className="field-input"
-                  value={deliveryAddress.region}
-                  onChange={(event) => setDeliveryAddress({ ...deliveryAddress, region: event.target.value })}
-                  autoComplete="address-level1"
-                  maxLength={100}
-                  required
-                />
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="delivery-address-postal-code" className="field-label">Postal / ZIP code</label>
-                <input
-                  id="delivery-address-postal-code"
-                  className="field-input"
-                  value={deliveryAddress.postalCode}
-                  onChange={(event) => setDeliveryAddress({ ...deliveryAddress, postalCode: event.target.value })}
-                  autoComplete="postal-code"
-                  maxLength={20}
-                  required
-                />
-                <p
-                  className={`mt-2 border px-3 py-2 text-xs ${
-                    deliveryDetails?.isLocal
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                      : deliveryDetails
-                        ? "border-cyan/30 bg-cyan/5 text-ink"
-                        : "border-[#E2DDD5] bg-[#FAF9F6] text-[#5C615E]"
-                  }`}
-                  aria-live="polite"
-                  role="status"
-                >
-                  {deliveryDetails
-                    ? deliveryDetails.label
-                    : "Free delivery in GTA & Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada"}
-                </p>
-                {deliveryDetails && (
-                  <p className="mt-1 text-[11px] text-ink/50">
-                    {deliveryDetails.estimatedWindow}
-                  </p>
-                )}
-                {deliveryDetails && (
-                  <p className="mt-1 text-[11px] text-ink/50">
-                    Use this same postal code in Stripe checkout so the delivery rate stays accurate.
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="delivery-address-country" className="field-label">Country</label>
-                <input
-                  id="delivery-address-country"
-                  className="field-input"
-                  value={deliveryAddress.country}
-                  onChange={(event) => setDeliveryAddress({ ...deliveryAddress, country: event.target.value })}
-                  autoComplete="country-name"
-                  maxLength={100}
-                  required
-                />
-              </div>
-            </div>
+          <div>
+            <label htmlFor="delivery-postal-code" className="field-label">Canadian postal code</label>
+            <input
+              id="delivery-postal-code"
+              className="field-input"
+              value={postalCode}
+              onChange={(event) => {
+                setPostalCode(event.target.value);
+                setError("");
+              }}
+              autoComplete="postal-code"
+              maxLength={20}
+              placeholder="e.g. N2L 3G1"
+              required
+            />
+            <p
+              className={`mt-2 rounded-lg border px-3 py-2 text-xs ${
+                deliveryDetails?.isLocal
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  : deliveryDetails
+                    ? "border-cyan/30 bg-cyan/5 text-ink"
+                    : "border-[#E2DDD5] bg-[#FAF9F6] text-[#5C615E]"
+              }`}
+              aria-live="polite"
+              role="status"
+            >
+              {deliveryDetails?.label ||
+                "Free delivery in GTA & Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada"}
+            </p>
+            {deliveryDetails && (
+              <p className="mt-1 text-[11px] text-ink/50">
+                {deliveryDetails.estimatedWindow}
+              </p>
+            )}
+            {deliveryDetails && (
+              <p className="mt-1 text-[11px] text-ink/50">
+                Use this same postal code in Stripe checkout so the delivery rate stays accurate.
+              </p>
+            )}
+            {postalCode.trim() && !deliveryDetails && (
+              <p className="mt-2 text-xs text-proofred" role="alert">
+                Enter a valid Canadian postal code to calculate delivery.
+              </p>
+            )}
           </div>
         </fieldset>
       )}
@@ -492,7 +553,7 @@ export default function OrderForm() {
           className={`overflow-hidden rounded-lg border-2 border-dashed shadow-sm transition ${
             file
               ? "border-emerald-600 bg-emerald-50/40"
-              : "border-[#DDD8CF] bg-white hover:border-[#D95338] hover:bg-orange-50/30"
+              : "border-[#DDD8CF] bg-white hover:border-[#FF4D00] hover:bg-orange-50/30"
           }`}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
@@ -513,7 +574,7 @@ export default function OrderForm() {
           />
           <label
             htmlFor="poster-file"
-            className="block cursor-pointer p-5 outline-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#D95338]"
+            className="block cursor-pointer p-5 outline-none transition peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#FF4D00]"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -589,15 +650,19 @@ export default function OrderForm() {
           </div>
 
           <p className="rounded-lg border border-[#C5D8CE] bg-[#E6EFEA] px-3 py-2.5 text-xs leading-relaxed text-[#234736]">
-            Free delivery in GTA &amp; Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada
+            {pickupOnlyPromo
+              ? "Conference pickup · no delivery fee"
+              : "Free delivery in GTA & Kitchener-Waterloo · $20 flat-rate tracked shipping across Canada"}
           </p>
 
           {promoApplied && (
             <div className="mt-4 rounded-lg border border-[#E2DDD5] bg-[#FAF9F6] px-3 py-3">
               <p className="font-mono text-[9px] uppercase tracking-wider text-[#5C615E]">
-                Delivery destination
+                Conference pledge rate
               </p>
-              <p className="mt-1 text-sm font-medium">{PROMO_CONFERENCE}</p>
+              <p className="mt-1 text-sm font-medium">
+                {promoDetails.conferenceName} · {formatPrice(unitPriceCents)} per poster
+              </p>
             </div>
           )}
 
@@ -624,7 +689,7 @@ export default function OrderForm() {
                 <input
                   id="preflight-acknowledgment"
                   type="checkbox"
-                  className="mt-1 accent-[#D95338]"
+                  className="mt-1 accent-[#FF4D00]"
                   checked={preflightAcknowledged}
                   onChange={(event) => {
                     setPreflightAcknowledged(event.target.checked);
@@ -647,13 +712,13 @@ export default function OrderForm() {
                     {formatPrice(STANDARD_UNIT_PRICE_CENTS)}
                   </del>
                 )}
-                {formatPrice(promoApplied ? PROMO_UNIT_PRICE_CENTS : STANDARD_UNIT_PRICE_CENTS)}
+                {formatPrice(unitPriceCents)}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <span className="text-[#5C615E]">Delivery / Shipping</span>
               <span className="text-right">
-                {promoApplied || deliveryDetails?.shippingCents === 0
+                {pickupOnlyPromo || deliveryDetails?.shippingCents === 0
                   ? "Free"
                   : deliveryDetails
                     ? formatPrice(deliveryDetails.shippingCents)
@@ -670,12 +735,12 @@ export default function OrderForm() {
                     {formatPrice(baseTotalCents)}
                   </del>
                 )}
-                {isValidQuantity && (promoApplied || deliveryDetails)
+                {isValidQuantity && (pickupOnlyPromo || deliveryDetails)
                   ? formatPrice(totalCents)
                   : "—"}
               </span>
             </div>
-            {!promoApplied && !deliveryDetails && (
+            {!pickupOnlyPromo && !deliveryDetails && (
               <p className="pt-1 text-right font-sans text-[11px] leading-relaxed text-[#5C615E]">
                 Enter a valid Canadian postal code to calculate delivery and the final total.
               </p>

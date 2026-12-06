@@ -117,7 +117,7 @@ export default async function DashboardPage() {
           <h1 className="font-display text-4xl font-bold tracking-[-0.05em] sm:text-5xl">My orders</h1>
           <p className="mt-2 text-sm text-ink/60">Order history and print status.</p>
         </div>
-        <Link href="/order/new" className="btn-primary">
+        <Link href="/order" className="btn-primary">
           New order <span aria-hidden="true">↗</span>
         </Link>
       </div>
@@ -135,9 +135,14 @@ export default async function DashboardPage() {
               <p className="font-mono text-[10px] uppercase tracking-wider text-cyan">Staff inbox</p>
               <h2 className="mt-1 font-display text-2xl font-semibold">Cancellation requests</h2>
             </div>
-            <Link href="/admin/orders" className="btn-primary">
-              Update order progress
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/admin/orders" className="btn-primary">
+                Update order progress
+              </Link>
+              <Link href="/admin/conference-codes" className="btn-secondary">
+                Conference codes
+              </Link>
+            </div>
           </div>
           {adminRequestError ? (
             <p className="text-sm text-proofred" role="alert">{adminRequestError.message}</p>
@@ -198,7 +203,7 @@ export default async function DashboardPage() {
             <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/65">
               Place your first order and it will appear here with its payment and print status.
             </p>
-            <Link href="/order/new" className="btn-primary mt-6">
+            <Link href="/order" className="btn-primary mt-6">
               Start your first poster <span aria-hidden="true">↗</span>
             </Link>
           </div>

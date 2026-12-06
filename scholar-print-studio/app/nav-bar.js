@@ -41,8 +41,14 @@ export default function NavBar() {
           <span>Scholar Print Studio</span>
         </Link>
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
-          <Link href="/order/new" className="hover:text-cyan">
+          <Link href="/order" className="hover:text-cyan">
             Order a poster
+          </Link>
+          <Link href="/faq" className="hover:text-cyan">
+            FAQ
+          </Link>
+          <Link href="/contact" className="hover:text-cyan">
+            Contact
           </Link>
           {user ? (
             <>

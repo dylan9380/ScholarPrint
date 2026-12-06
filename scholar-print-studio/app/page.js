@@ -1,10 +1,12 @@
 import OrderForm from "./order-form";
 import LandingHero from "./hero";
+import Image from "next/image";
+import Link from "next/link";
 
 export const metadata = {
   title: "Academic & Conference Poster Printing",
   description:
-    "Order 36 × 48 in matte academic and conference posters online. Upload a PDF or PPTX, preview your print, and choose local or tracked Canadian delivery.",
+    "Order 36 × 48 in matte academic and conference posters online. Ask about pledge-based conference pricing, local or tracked Canadian delivery, and onsite printing.",
   alternates: {
     canonical: "/",
   },
@@ -15,7 +17,7 @@ export const metadata = {
     siteName: "Scholar Print Studio",
     title: "Academic & Conference Poster Printing",
     description:
-      "Order 36 × 48 in matte academic and conference posters online. Upload a PDF or PPTX, preview your print, and choose local or tracked Canadian delivery.",
+      "Order 36 × 48 in matte academic and conference posters online. Ask about pledge-based conference pricing, local or tracked Canadian delivery, and onsite printing.",
   },
 };
 
@@ -30,7 +32,6 @@ export default function HomePage() {
     url: siteUrl,
     logo: new URL("/scholar-print-mark.svg", siteUrl).toString(),
   }).replace(/</g, "\\u003c");
-
   return (
     <div>
       <script
@@ -39,50 +40,65 @@ export default function HomePage() {
       />
       <LandingHero />
 
-      <section className="max-w-4xl mx-auto px-6 py-16 grid md:grid-cols-3 gap-8 text-sm">
-        <div>
-          <div className="font-mono text-xs text-kraft mb-2">01</div>
-          <h3 className="font-display font-semibold mb-1">Upload and preview</h3>
-          <p className="text-ink/70">Attach your PDF or PPTX and check its preview before ordering.</p>
-        </div>
-        <div>
-          <div className="font-mono text-xs text-kraft mb-2">02</div>
-          <h3 className="font-display font-semibold mb-1">One standard poster</h3>
-          <p className="text-ink/70">Standard 3 ft × 4 ft matte paper, sized for academic posters.</p>
-        </div>
-        <div>
-          <div className="font-mono text-xs text-kraft mb-2">03</div>
-          <h3 className="font-display font-semibold mb-1">Submit and track</h3>
-          <p className="text-ink/70">Get an on-screen confirmation and track your order from your dashboard.</p>
-        </div>
-      </section>
-
       <section
         id="order"
-        className="scroll-mt-8 border-y border-[#2A2E35]/10 bg-[#FAF9F6]"
+        className="scroll-mt-8 border-y border-[#E2DDD5] bg-[#FAF9F6]"
       >
         <div className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
           <div className="mb-10 max-w-3xl">
-            <p className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[#E04F33]">
-              <span
-                className="grid grid-cols-2 gap-0.5"
+            <p className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[#FF4D00]">
+              <Image
+                src="/scholar-print-mark.svg"
+                alt=""
+                width={20}
+                height={20}
                 aria-hidden="true"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#06B6D4]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-[#EC4899]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-[#EAB308]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-[#18181B]" />
-              </span>
+                className="h-5 w-5 object-contain"
+              />
               Start an order
             </p>
-            <h2 className="font-display text-4xl font-semibold leading-tight tracking-[-0.04em] text-[#141619] sm:text-5xl">
+            <h2 className="font-display text-4xl font-semibold leading-tight tracking-[-0.04em] text-[#1F2421] sm:text-5xl">
               Configure your print.
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#141619]/65">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5C615E]">
               Set the details, review your proof, and confirm the print specification before checkout.
             </p>
           </div>
           <OrderForm />
+        </div>
+      </section>
+
+      <section
+        id="conference-faq"
+        className="border-t border-[#E2DDD5] bg-[#FAF9F6]"
+      >
+        <div className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
+          <div className="mb-9 max-w-3xl">
+            <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[#FF4D00]">
+              Conference printing
+            </p>
+            <h2 className="font-display text-3xl font-semibold leading-tight tracking-[-0.04em] text-[#1F2421] sm:text-4xl">
+              Poster printing for research events.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#5C615E]">
+              Coordinating a conference or class presentation? Ask about
+              pledged-volume rates, student pricing, and onsite printing quotes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-5">
+            <Link
+              href="/faq"
+              className="font-display text-sm font-semibold text-[#D95338] underline decoration-[#D95338]/40 underline-offset-4 transition hover:text-[#C4452B]"
+            >
+              Read conference FAQs <span aria-hidden="true">↗</span>
+            </Link>
+            <Link
+              href="/contact"
+              className="font-display text-sm font-semibold text-[#D95338] underline decoration-[#D95338]/40 underline-offset-4 transition hover:text-[#C4452B]"
+            >
+              Ask about student pricing or onsite printing <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
         </div>
       </section>
     </div>
