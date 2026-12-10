@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ContactForm from "./contact-form";
 
 export const metadata = {
   title: "Contact Scholar Print Studio",
@@ -31,45 +32,35 @@ export default function ContactPage() {
           student pricing for a class conference, or onsite event printing.
         </p>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          <section className="rounded-xl border border-[#E2DDD5] bg-white p-6 shadow-sm">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5C615E]">
-              Poster orders
-            </p>
-            <h2 className="mt-2 font-display text-xl font-semibold text-[#1F2421]">
-              Need help with an order?
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5C615E]">
-              Include your order number and poster title so we can help you
-              faster.
-            </p>
-            <a
-              href="mailto:support@scholarprint.ca?subject=Poster%20order%20help"
-              className="mt-5 inline-flex font-display text-sm font-semibold text-[#D95338] underline decoration-[#D95338]/40 underline-offset-4 hover:text-[#C4452B]"
-            >
-              Email support@scholarprint.ca <span className="ml-1" aria-hidden="true">↗</span>
-            </a>
-          </section>
+        <div className="mt-10 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <ContactForm />
 
-          <section className="rounded-xl border border-[#E2DDD5] bg-white p-6 shadow-sm">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5C615E]">
-              Conferences and classes
-            </p>
-            <h2 className="mt-2 font-display text-xl font-semibold text-[#1F2421]">
-              Planning an event?
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5C615E]">
-              Ask about pledge-based conference rates, student pricing for
-              class conferences, or an onsite printing quote. Include the event
-              date, venue, expected poster count, and any onsite requirements.
-            </p>
-            <a
-              href="mailto:support@scholarprint.ca?subject=Conference%20and%20class%20poster%20printing"
-              className="mt-5 inline-flex font-display text-sm font-semibold text-[#D95338] underline decoration-[#D95338]/40 underline-offset-4 hover:text-[#C4452B]"
-            >
-              Request event pricing <span className="ml-1" aria-hidden="true">↗</span>
-            </a>
-          </section>
+          <aside className="space-y-5">
+            <section className="rounded-xl border border-[#E2DDD5] bg-white p-5 shadow-sm">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5C615E]">
+                Poster orders
+              </p>
+              <h2 className="mt-2 font-display text-lg font-semibold text-[#1F2421]">
+                Need order help?
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#5C615E]">
+                Add your order number and poster title to help us respond quickly.
+              </p>
+            </section>
+
+            <section className="rounded-xl border border-[#E2DDD5] bg-white p-5 shadow-sm">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5C615E]">
+                Conferences and classes
+              </p>
+              <h2 className="mt-2 font-display text-lg font-semibold text-[#1F2421]">
+                Planning an event?
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#5C615E]">
+                Include the event date, venue, expected poster count, and onsite
+                requirements for the fastest quote.
+              </p>
+            </section>
+          </aside>
         </div>
 
         <Link
